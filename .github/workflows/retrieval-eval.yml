@@ -1,0 +1,42 @@
+name: Retrieval eval
+
+# Builds the real index (about 750 PEPs, local embeddings) and scores every retrieval mode
+# on evals/questions.jsonl. No API key needed. Results go to the job summary and an artifact.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/askpeps/bm25.py"
+      - "src/askpeps/chunking.py"
+      - "src/askpeps/corpus.py"
+      - "src/askpeps/models.py"
+      - "src/askpeps/retrieval.py"
+      - "evals/questions.jsonl"
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      FASTEMBED_CACHE_PATH: /home/runner/.cache/fastembed
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/fastembed
+          key: fastembed-${{ hashFiles('src/askpeps/config.py') }}
+      - run: uv sync --locked --no-dev
+      - run: uv run askpeps download
+      - run: uv run askpeps index
+      - run: uv run askpeps eval-retrieval --out evals/results
+      - run: |
+          echo "## Retrieval results" >> "$GITHUB_STEP_SUMMARY"
+          cat evals/results/retrieval.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: retrieval-results
+          path: evals/results/
