@@ -1,7 +1,7 @@
 name: Retrieval eval
 
-# Builds the real index (about 750 PEPs, local embeddings) and scores every retrieval mode
-# on evals/questions.jsonl. No API key needed. Results go to the job summary and an artifact.
+# Builds the real index (749 PEPs, local embeddings) and scores every retrieval mode on
+# evals/questions.jsonl. No API key needed. Results go to the job summary and an artifact.
 on:
   workflow_dispatch:
   push:
@@ -10,6 +10,7 @@ on:
       - "src/askpeps/bm25.py"
       - "src/askpeps/chunking.py"
       - "src/askpeps/corpus.py"
+      - "src/askpeps/index.py"
       - "src/askpeps/models.py"
       - "src/askpeps/retrieval.py"
       - "evals/questions.jsonl"
@@ -17,7 +18,7 @@ on:
 jobs:
   eval:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       FASTEMBED_CACHE_PATH: /home/runner/.cache/fastembed
     steps:
@@ -25,13 +26,20 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.13"
+      - run: uv sync --locked --no-dev
       - uses: actions/cache@v6
         with:
-          path: ~/.cache/fastembed
+          path: /home/runner/.cache/fastembed
           key: fastembed-${{ hashFiles('src/askpeps/config.py') }}
-      - run: uv sync --locked --no-dev
-      - run: uv run askpeps download
-      - run: uv run askpeps index
+      # Embedding every chunk takes a while on a CI runner, so the index is cached and
+      # only rebuilt when the corpus, the chunking or the embedding model changes.
+      - id: index-cache
+        uses: actions/cache@v6
+        with:
+          path: data/
+          key: index-${{ hashFiles('src/askpeps/corpus.py', 'src/askpeps/chunking.py', 'src/askpeps/index.py', 'src/askpeps/config.py', 'src/askpeps/models.py') }}
+      - if: steps.index-cache.outputs.cache-hit != 'true'
+        run: uv run askpeps download && uv run askpeps index
       - run: uv run askpeps eval-retrieval --out evals/results
       - run: |
           echo "## Retrieval results" >> "$GITHUB_STEP_SUMMARY"

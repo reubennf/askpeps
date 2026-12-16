@@ -6,12 +6,15 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from askpeps.corpus import DEFAULT_PEPS_REF
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="ASKPEPS_", env_file=".env", extra="ignore")
 
     data_dir: Path = Path("data")
     qdrant_url: str | None = None
+    peps_ref: str = DEFAULT_PEPS_REF
 
     embed_model: str = "BAAI/bge-small-en-v1.5"
     rerank_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"

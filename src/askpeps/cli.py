@@ -67,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
 def _download(args: argparse.Namespace, settings: Settings) -> int:
     from askpeps.corpus import download_peps, iter_pep_files
 
-    dest = download_peps(settings.peps_dir)
+    dest = download_peps(settings.peps_dir, settings.peps_ref)
     print(f"Downloaded {sum(1 for _ in iter_pep_files(dest))} PEPs to {dest}")
     return 0
 

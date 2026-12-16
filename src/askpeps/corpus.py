@@ -10,7 +10,10 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-PEPS_TARBALL_URL = "https://codeload.github.com/python/peps/tar.gz/refs/heads/main"
+# A fixed commit of python/peps, so the corpus and the eval numbers are reproducible.
+# Set ASKPEPS_PEPS_REF=main to index the latest PEPs instead.
+DEFAULT_PEPS_REF = "28335deee7de38c3aca2e76054e42355fc751917"
+PEPS_TARBALL_URL = "https://codeload.github.com/python/peps/tar.gz/{ref}"
 PEP_URL = "https://peps.python.org/pep-{number:04d}/"
 
 # Sections that add noise rather than answers.
@@ -41,8 +44,9 @@ class Pep:
         return PEP_URL.format(number=self.number)
 
 
-def download_peps(dest: Path, url: str = PEPS_TARBALL_URL) -> Path:
-    """Download the python/peps repository and extract only the PEP source files."""
+def download_peps(dest: Path, ref: str = DEFAULT_PEPS_REF) -> Path:
+    """Download the python/peps repository at ``ref`` and extract only the PEP source files."""
+    url = PEPS_TARBALL_URL.format(ref=ref)
     dest.mkdir(parents=True, exist_ok=True)
     with urllib.request.urlopen(url, timeout=120) as response:  # noqa: S310 (fixed https URL)
         data = response.read()

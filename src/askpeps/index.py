@@ -45,11 +45,14 @@ def build_index(
     store = VectorStore.open(path=index_dir / "qdrant", url=qdrant_url)
     try:
         store.recreate(embedder.dim)
+        # Embed in order of length: each batch is padded to its longest text, so grouping
+        # similar lengths roughly halves the compute on a CPU.
+        order = sorted(range(len(chunks)), key=lambda i: len(chunks[i].embed_text))
         batch = 1024
-        for begin in range(0, len(chunks), batch):
-            part = chunks[begin : begin + batch]
-            vectors = embedder.embed_documents([c.embed_text for c in part])
-            store.add(list(range(begin, begin + len(part))), vectors)
+        for begin in range(0, len(order), batch):
+            ids = order[begin : begin + batch]
+            vectors = embedder.embed_documents([chunks[i].embed_text for i in ids])
+            store.add(ids, vectors)
     finally:
         store.close()
 
