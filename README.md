@@ -1,1 +1,136 @@
 # askpeps
+
+[![CI](https://github.com/reubennf/askpeps/actions/workflows/ci.yml/badge.svg)](https://github.com/reubennf/askpeps/actions/workflows/ci.yml)
+[![Retrieval eval](https://github.com/reubennf/askpeps/actions/workflows/retrieval-eval.yml/badge.svg)](https://github.com/reubennf/askpeps/actions/workflows/retrieval-eval.yml)
+![Python](https://img.shields.io/badge/python-3.12%2B-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
+Ask a question about Python and get a short answer grounded in the PEPs (Python Enhancement Proposals), with a citation for every claim, or an honest "I couldn't find this in the PEPs."
+
+```text
+$ askpeps search "pattern matching guard" --mode bm25 -k 3
+
+1. [21.797] PEP 653: Precise Semantics for Pattern Matching > Guards
+   https://peps.python.org/pep-0653/#guards
+   Guards translate to a test following the rest of the translation: case pattern if guard: [...]
+2. [20.490] PEP 642: Explicit Pattern Syntax for Structural Pattern Matching > Guards
+   https://peps.python.org/pep-0642/#guards
+   This PEP retains the guard clause semantics proposed in PEP 634. However, the syntax is [...]
+3. [18.967] PEP 634: Structural Pattern Matching: Specification > Guards
+   https://peps.python.org/pep-0634/#guards
+   If a guard is present on a case block, once the pattern or patterns in the case block succeed, [...]
+```
+
+`askpeps ask` sends the best passages to Claude and prints the answer with `[n]` markers, the cited sections with links, and the tokens and dollar cost of the call. The example above also shows why the answer step matters: plain keyword search puts a draft (PEP 653) and a rejected proposal (PEP 642) above the one that defines the feature (PEP 634), so the prompt makes the model say when a PEP was rejected or withdrawn.
+
+It is a complete retrieval augmented generation (RAG) system: ingestion, hybrid search with a reranker, cited generation with Claude, an HTTP API with a web page, Docker, and an evaluation suite that measures every retrieval choice.
+
+## Results
+
+Measured on [`evals/questions.jsonl`](evals/questions.jsonl): 71 hand-written questions over the 749 PEPs (16,311 chunks). 35 use the PEPs' own words ("keyword"), 26 describe the problem in everyday words without the key terms ("paraphrase"), and 10 can't be answered from the PEPs.
+
+### Retrieval
+
+A hit means a PEP that answers the question is among the top results. These numbers come from the [Retrieval eval workflow](.github/workflows/retrieval-eval.yml), which rebuilds the index and reruns them on every retrieval change.
+
+RETRIEVAL_TABLE
+
+What this shows:
+
+- RETRIEVAL_FINDINGS
+
+### Answers
+
+`askpeps eval-answers` answers every question, then Claude Sonnet 5.5 grades each answer against a reference answer (correct?) and against the retrieved passages (faithful, meaning nothing made up?). It also checks that unanswerable questions get declined and records cost per question with [llmbudget](https://github.com/reubennf/llmbudget).
+
+```bash
+uv run askpeps eval-answers --model claude-opus-5-5 --model claude-haiku-5-5
+```
+
+This needs an Anthropic API key and costs about $1 to $2 per model for the full set. The table goes to `evals/results/answers.md` and each graded answer to `evals/results/answers-<model>.json`.
+
+## How it works
+
+```mermaid
+flowchart LR
+    Q[Question] --> B[BM25<br/>top 50]
+    Q --> D[Dense search<br/>bge-small, Qdrant<br/>top 50]
+    B --> F[Reciprocal Rank<br/>Fusion]
+    D --> F
+    F --> R[Cross-encoder<br/>rerank top 30]
+    R --> C[Top 6 chunks as<br/>search_result blocks]
+    C --> L[Claude]
+    L --> A[Answer with<br/>citations]
+```
+
+1. **Ingest** (`askpeps download`, `askpeps index`): download the PEP sources from [python/peps](https://github.com/python/peps), strip the reStructuredText markup, split each PEP by section, and pack paragraphs into chunks of up to 220 words. Each chunk is embedded locally with `BAAI/bge-small-en-v1.5` and stored in Qdrant.
+2. **Retrieve**: run BM25 and dense search in parallel, merge the two rankings with Reciprocal Rank Fusion, and rerank the top 30 with a cross-encoder (`ms-marco-MiniLM-L-6-v2`).
+3. **Generate**: send the top 6 chunks to Claude as `search_result` content blocks with citations turned on. The API returns each sentence with pointers to the exact passages it used, which become the `[n]` markers and the source list.
+
+## Quickstart
+
+```bash
+cp .env.example .env              # add your ANTHROPIC_API_KEY (search works without it)
+docker compose up --build         # builds the index into the image, then serves on :8000
+```
+
+Open http://localhost:8000 for the web page, or http://localhost:8000/docs for the API.
+
+Without Docker, with [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv sync
+uv run askpeps download && uv run askpeps index    # about 5 minutes on a laptop CPU
+uv run askpeps ask "Why was the walrus operator added?"
+uv run askpeps search "pattern matching guard" --mode bm25   # retrieval only, no API key
+uv run askpeps eval-retrieval                                 # retrieval results table
+uv run askpeps serve
+```
+
+### API
+
+| Endpoint | Does |
+| --- | --- |
+| `POST /ask` `{"question": "...", "mode": "hybrid+rerank"}` | Answer, sources with quoted passages, tokens, cost and timings |
+| `POST /search` `{"query": "...", "k": 6, "mode": "bm25"}` | The retrieved chunks only (no LLM call) |
+| `GET /health` | Index size and which features are on |
+
+`mode` is optional and one of `bm25`, `dense`, `hybrid`, `hybrid+rerank` (default), so you can compare them live.
+
+### Configuration
+
+Settings are environment variables (see [`.env.example`](.env.example)). The main ones: `ASKPEPS_MODEL` (default `claude-opus-5-5`), `ASKPEPS_EFFORT` (default `low`), `ASKPEPS_TOP_K` (default 6), `ASKPEPS_BUDGET_USD` (a hard spending limit per process, default $5) and `ASKPEPS_QDRANT_URL` to use a Qdrant server instead of the embedded store. Prices for the cost numbers are in [`prices.json`](prices.json).
+
+## Design notes
+
+Why things are the way they are, and what I would say about them in a review.
+
+- **Hybrid search, because each half fails differently.** BM25 is excellent when the question uses the PEP's own words (`removeprefix`, `except*`) and useless when it doesn't. Embeddings catch paraphrases ("cut a known beginning off a string") but blur exact identifiers. Reciprocal Rank Fusion merges the two lists using only ranks, so I never have to compare a BM25 score with a cosine similarity.
+- **A reranker on a short list.** A cross-encoder reads the question and passage together, so it is far more accurate than comparing two separate embeddings, but too slow to run on 16,000 chunks. Running it on the fused top 30 gets most of the benefit for tens of milliseconds.
+- **Chunks carry their context.** Every chunk is indexed as `PEP 572: Assignment Expressions > Rationale` plus its text. A paragraph from deep in a PEP often never names the feature it is about, so without the header it can't be found.
+- **Citations from the API, not from parsing.** Sending chunks as `search_result` blocks lets Claude return citations that point at the exact search result and paragraph. They can't reference a passage that wasn't retrieved, unlike asking the model to write `[3]` into free text and hoping it is right.
+- **Declining is a feature.** The prompt tells the model to answer only from the passages, and the eval includes 10 questions with no answer in the PEPs, so "makes things up when retrieval fails" shows up as a number, not an anecdote.
+- **Retrieval evals need no API key.** Retrieval is scored by whether a correct PEP comes back, so it runs free in CI on every change. Answer quality needs an LLM judge, so that run is manual and its cost is tracked.
+- **BM25 written by hand.** It is about 50 lines of numpy, easy to test, and has no extra dependency. The tokenizer drops punctuation, which is why BM25 misses `:=` questions: a documented weakness that hybrid search covers.
+- **Cost control.** Every Claude call is recorded with [llmbudget](https://github.com/reubennf/llmbudget) (my own small library), which reports cost per answer and stops the process at a hard dollar limit. Effort defaults to `low`, which suits short factual answers.
+- **Swappable parts.** Embedder, reranker and the Claude client sit behind small interfaces, so the tests run offline in a second with fakes, and changing the embedding model is a setting.
+
+## Known limits
+
+- The eval set is small (71 questions) and written by one person, so differences of a few points between modes are within noise.
+- PEPs describe proposals, not always current Python. The prompt asks the model to flag Rejected, Withdrawn and Draft PEPs, but a question about current behavior can still get an answer about an old proposal.
+- The embedded Qdrant store allows one process at a time. For more than one server process, run Qdrant as a server and set `ASKPEPS_QDRANT_URL`.
+- No conversation memory: each question is answered on its own.
+
+## Development
+
+```bash
+uv sync
+uv run pytest          # 52 tests, offline, with coverage
+uv run ruff check . && uv run ruff format --check .
+uv run mypy            # strict
+```
+
+## License
+
+Code: MIT. The PEPs are placed in the public domain or under CC0-1.0 by their authors; they are downloaded at build time and not stored in this repository.

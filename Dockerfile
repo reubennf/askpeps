@@ -1,4 +1,5 @@
-FROM python:3.13-slim
+# Docker Hub mirror on AWS ECR: same official image, no Docker Hub pull limits.
+FROM public.ecr.aws/docker/library/python:3.13-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PATH="/app/.venv/bin:$PATH" \
