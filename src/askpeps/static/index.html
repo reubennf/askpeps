@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>askpeps</title>
+<style>
+  :root { --fg: #1d1d1f; --muted: #6e6e73; --line: #e3e3e6; --accent: #2f5fd0; --bg: #fafafa; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 20px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; padding: 12px 14px; font: inherit; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  button { padding: 12px 18px; font: inherit; font-weight: 600; color: #fff; background: var(--accent); border: 0; border-radius: 10px; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .examples { margin: 12px 0 0; color: var(--muted); font-size: 14px; }
+  .examples a { color: var(--accent); cursor: pointer; margin-right: 12px; }
+  #answer { margin-top: 32px; white-space: pre-wrap; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  ol { padding-left: 20px; } li { margin: 8px 0; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 16px; }
+  .quote { color: var(--muted); font-size: 14px; border-left: 3px solid var(--line); padding-left: 10px; margin: 4px 0; white-space: normal; }
+  .error { color: #b3261e; }
+</style>
+</head>
+<body>
+<main>
+  <h1>askpeps</h1>
+  <p class="sub">Ask about Python. Answers come only from the PEPs, with sources.</p>
+  <form id="f">
+    <input id="q" placeholder="Why was the walrus operator added?" autocomplete="off" autofocus>
+    <button id="go">Ask</button>
+  </form>
+  <p class="examples">Try:
+    <a>How do I write a match statement with a guard?</a>
+    <a>What does the GIL removal PEP propose?</a>
+    <a>Why are f-strings faster than format()?</a>
+  </p>
+  <div id="answer"></div>
+</main>
+<script>
+const f = document.getElementById("f"), q = document.getElementById("q"), out = document.getElementById("answer"), go = document.getElementById("go");
+document.querySelectorAll(".examples a").forEach(a => a.onclick = () => { q.value = a.textContent; f.requestSubmit(); });
+const esc = s => s.replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+f.onsubmit = async e => {
+  e.preventDefault();
+  if (!q.value.trim()) return;
+  go.disabled = true; out.innerHTML = '<p class="meta">Searching the PEPs…</p>';
+  try {
+    const r = await fetch("/ask", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question: q.value})});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || r.statusText);
+    const sources = d.sources.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">PEP ${s.pep}: ${esc(s.title)}</a> · ${esc(s.section)}${s.quotes.slice(0, 1).map(t => `<div class="quote">${esc(t.slice(0, 280))}</div>`).join("")}</li>`).join("");
+    const cost = d.cost_usd == null ? "" : ` · $${d.cost_usd.toFixed(4)}`;
+    out.innerHTML = `<div class="card">${esc(d.answer)}${sources ? `<ol>${sources}</ol>` : ""}<div class="meta">${esc(d.model)} · ${((d.timings_ms.retrieval + d.timings_ms.generation) / 1000).toFixed(1)} s${cost}</div></div>`;
+  } catch (err) {
+    out.innerHTML = `<p class="error">${esc(String(err.message || err))}</p>`;
+  } finally { go.disabled = false; }
+};
+</script>
+</body>
+</html>
