@@ -27,17 +27,27 @@ It is a complete retrieval augmented generation (RAG) system: ingestion, hybrid 
 
 ## Results
 
-Measured on [`evals/questions.jsonl`](evals/questions.jsonl): 71 hand-written questions over the 749 PEPs (16,311 chunks). 35 use the PEPs' own words ("keyword"), 26 describe the problem in everyday words without the key terms ("paraphrase"), and 10 can't be answered from the PEPs.
+Measured on [`evals/questions.jsonl`](evals/questions.jsonl): 71 hand-written questions over 753 PEPs (16,312 chunks). 35 use the PEPs' own words ("keyword"), 26 describe the problem in everyday words without the key terms ("paraphrase"), and 10 can't be answered from the PEPs.
 
 ### Retrieval
 
-A hit means a PEP that answers the question is among the top results. These numbers come from the [Retrieval eval workflow](.github/workflows/retrieval-eval.yml), which rebuilds the index and reruns them on every retrieval change.
+A hit means a PEP that answers the question is among the top results. These numbers come from the [Retrieval eval workflow](.github/workflows/retrieval-eval.yml), which reruns them on every change to retrieval code or the eval set.
 
-RETRIEVAL_TABLE
+| Mode | Hit@1 | Hit@5 | MRR@10 | Hit@5 (keyword) | Hit@5 (paraphrase) | p50 latency |
+| --- | --- | --- | --- | --- | --- | --- |
+| `bm25` | 60.7% | 83.6% | 0.709 | 94.3% | 69.2% | 0.2 ms |
+| `dense` | 63.9% | 93.4% | 0.760 | 100.0% | 84.6% | 30.4 ms |
+| `hybrid` | 62.3% | 91.8% | 0.743 | 97.1% | 84.6% | 32.1 ms |
+| `hybrid+rerank` | 65.6% | 95.1% | 0.791 | 100.0% | 88.5% | 2556.2 ms |
+
+Latency is measured on a 2-core GitHub Actions runner (CPU only) and covers retrieval only, not the Claude call.
 
 What this shows:
 
-- RETRIEVAL_FINDINGS
+- **Embeddings matter most for paraphrased questions.** BM25 finds 94% of keyword questions but only 69% of paraphrased ones, because they don't contain the PEP's words. Dense search raises paraphrases to 85%.
+- **Plain hybrid search did not beat dense search here.** Equal-weight fusion lets BM25's misses on paraphrased questions push good dense results down (91.8% vs 93.4% Hit@5). I report it as measured rather than tuning it away; a weighted fusion is the obvious next experiment.
+- **The reranker is the best on every metric** (95.1% Hit@5, MRR 0.791, 100% of keyword questions) and fixes the fusion problem. It is also the slowest: about 2.5 s per query on a 2-core CPU, because the cross-encoder reads 30 question and passage pairs. Reranking fewer candidates or using a GPU would cut that.
+- **Hit@1 is much lower than Hit@5** (about 65%). Sometimes the first result is a closely related PEP, such as a draft or rejected alternative proposal (like PEP 653 and PEP 642 in the search example above). It still gives the answer model useful context, but it shows why the answer step needs to check PEP status.
 
 ### Answers
 
@@ -47,7 +57,7 @@ What this shows:
 uv run askpeps eval-answers --model claude-opus-5-5 --model claude-haiku-5-5
 ```
 
-This needs an Anthropic API key and costs about $1 to $2 per model for the full set. The table goes to `evals/results/answers.md` and each graded answer to `evals/results/answers-<model>.json`.
+This needs an Anthropic API key and costs roughly $1 to $2 per model for the full set. The answer quality table has not been run yet; it will go here after the first run. The table goes to `evals/results/answers.md` and each graded answer to `evals/results/answers-<model>.json`.
 
 ## How it works
 
@@ -64,7 +74,7 @@ flowchart LR
 ```
 
 1. **Ingest** (`askpeps download`, `askpeps index`): download the PEP sources from [python/peps](https://github.com/python/peps), strip the reStructuredText markup, split each PEP by section, and pack paragraphs into chunks of up to 220 words. Each chunk is embedded locally with `BAAI/bge-small-en-v1.5` and stored in Qdrant.
-2. **Retrieve**: run BM25 and dense search in parallel, merge the two rankings with Reciprocal Rank Fusion, and rerank the top 30 with a cross-encoder (`ms-marco-MiniLM-L-6-v2`).
+2. **Retrieve**: run both BM25 and dense search, merge the two rankings with Reciprocal Rank Fusion, and rerank the top 30 with a cross-encoder (`ms-marco-MiniLM-L-6-v2`).
 3. **Generate**: send the top 6 chunks to Claude as `search_result` content blocks with citations turned on. The API returns each sentence with pointers to the exact passages it used, which become the `[n]` markers and the source list.
 
 ## Quickstart
@@ -80,7 +90,7 @@ Without Docker, with [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv sync
-uv run askpeps download && uv run askpeps index    # about 5 minutes on a laptop CPU
+uv run askpeps download && uv run askpeps index    # embeds 16k chunks on CPU: 35 min on a 2-core CI runner
 uv run askpeps ask "Why was the walrus operator added?"
 uv run askpeps search "pattern matching guard" --mode bm25   # retrieval only, no API key
 uv run askpeps eval-retrieval                                 # retrieval results table
@@ -106,7 +116,7 @@ Settings are environment variables (see [`.env.example`](.env.example)). The mai
 Why things are the way they are, and what I would say about them in a review.
 
 - **Hybrid search, because each half fails differently.** BM25 is excellent when the question uses the PEP's own words (`removeprefix`, `except*`) and useless when it doesn't. Embeddings catch paraphrases ("cut a known beginning off a string") but blur exact identifiers. Reciprocal Rank Fusion merges the two lists using only ranks, so I never have to compare a BM25 score with a cosine similarity.
-- **A reranker on a short list.** A cross-encoder reads the question and passage together, so it is far more accurate than comparing two separate embeddings, but too slow to run on 16,000 chunks. Running it on the fused top 30 gets most of the benefit for tens of milliseconds.
+- **A reranker on a short list.** A cross-encoder reads the question and passage together, so it is far more accurate than comparing two separate embeddings, but too slow to run on 16,000 chunks. Running it only on the fused top 30 keeps it affordable, though at about 2.5 s per query on a small CPU it is still the slowest step, and the first thing to tune for a latency target.
 - **Chunks carry their context.** Every chunk is indexed as `PEP 572: Assignment Expressions > Rationale` plus its text. A paragraph from deep in a PEP often never names the feature it is about, so without the header it can't be found.
 - **Citations from the API, not from parsing.** Sending chunks as `search_result` blocks lets Claude return citations that point at the exact search result and paragraph. They can't reference a passage that wasn't retrieved, unlike asking the model to write `[3]` into free text and hoping it is right.
 - **Declining is a feature.** The prompt tells the model to answer only from the passages, and the eval includes 10 questions with no answer in the PEPs, so "makes things up when retrieval fails" shows up as a number, not an anecdote.

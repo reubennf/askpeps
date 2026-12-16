@@ -165,7 +165,11 @@ def _eval_retrieval(args: argparse.Namespace, settings: Settings) -> int:
         for mode in args.modes:
             report = evaluate_retrieval(retriever, items, mode)
             reports.append(report)
-            print(f"{mode}: hit@5 {report.hit_at_5:.3f}, MRR@10 {report.mrr_at_10:.3f}", file=sys.stderr)
+            print(
+                f"{mode}: hit@5 {report.hit_at_5:.3f}, MRR@10 {report.mrr_at_10:.3f}, "
+                f"missed {', '.join(report.misses) or 'none'}",
+                file=sys.stderr,
+            )
     table = retrieval_table(reports)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "retrieval.md").write_text(table + "\n", encoding="utf-8")
