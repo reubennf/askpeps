@@ -1,0 +1,18 @@
+PEP: 9002
+Title: Structural Pattern Matching for Tests
+Author: Someone
+Status: Rejected
+Type: Standards Track
+Created: 02-Feb-2021
+
+
+Abstract
+========
+
+A match statement compares a subject against case patterns. A guard is an
+if clause after the pattern, and the case only runs when the guard is true.
+
+Specification
+=============
+
+Pattern matching supports class patterns, mapping patterns and sequence patterns.

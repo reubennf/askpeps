@@ -1,0 +1,43 @@
+PEP: 9001
+Title: Assignment Expressions for \*\*Testing\*\*
+Author: Test Author <test@example.com>
+Status: Final
+Type: Standards Track
+Created: 01-Jan-2020
+Python-Version: 3.99
+
+
+Abstract
+========
+
+This is a proposal for creating a way to assign to variables within an
+expression using the notation ``NAME := expr``. See :pep:`572` and the
+`docs <https://docs.python.org>`_ for more.
+
+Rationale
+=========
+
+Naming the result of an expression is useful [#ref]_.
+
+.. code-block:: python
+
+   while (chunk := f.read()):
+       process(chunk)
+
+.. image:: diagram.png
+   :alt: ignored
+
+Walrus details
+--------------
+
+The operator is informally known as the walrus operator.
+
+References
+==========
+
+.. [#ref] Ignored reference text.
+
+Copyright
+=========
+
+This document is placed in the public domain.
