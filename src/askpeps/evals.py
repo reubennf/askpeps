@@ -1,0 +1,315 @@
+"""Evaluation: retrieval metrics (no API key needed) and answer quality (Claude as judge)."""
+
+from __future__ import annotations
+
+import json
+import statistics
+import time
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel
+
+from askpeps.generation import Answer, Answerer
+from askpeps.retrieval import Mode, Retriever
+
+Kind = Literal["keyword", "paraphrase", "unanswerable"]
+
+
+@dataclass(frozen=True)
+class EvalItem:
+    id: str
+    question: str
+    kind: Kind
+    gold_peps: list[int] = field(default_factory=list)
+    reference: str = ""
+
+    @property
+    def answerable(self) -> bool:
+        return self.kind != "unanswerable"
+
+
+def load_dataset(path: Path) -> list[EvalItem]:
+    items = []
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                data = json.loads(line)
+                items.append(EvalItem(**data))
+    ids = [i.id for i in items]
+    if len(ids) != len(set(ids)):
+        raise ValueError("duplicate ids in eval dataset")
+    for item in items:
+        if item.answerable and not item.gold_peps:
+            raise ValueError(f"{item.id}: answerable questions need gold_peps")
+    return items
+
+
+# --- retrieval -------------------------------------------------------------------------
+
+
+def ranked_peps(peps: Iterable[int]) -> list[int]:
+    """PEP numbers in order of first appearance (chunks of one PEP count once)."""
+    return list(dict.fromkeys(peps))
+
+
+def hit_at(ranked: Sequence[int], gold: Iterable[int], k: int) -> float:
+    return 1.0 if set(ranked[:k]) & set(gold) else 0.0
+
+
+def reciprocal_rank(ranked: Sequence[int], gold: Iterable[int], k: int = 10) -> float:
+    gold_set = set(gold)
+    for rank, pep in enumerate(ranked[:k], start=1):
+        if pep in gold_set:
+            return 1.0 / rank
+    return 0.0
+
+
+@dataclass
+class RetrievalReport:
+    mode: str
+    questions: int
+    hit_at_1: float
+    hit_at_5: float
+    mrr_at_10: float
+    hit_at_5_by_kind: dict[str, float]
+    latency_ms_p50: float
+    misses: list[str]
+
+
+def evaluate_retrieval(
+    retriever: Retriever, items: Sequence[EvalItem], mode: Mode | str, depth: int = 30
+) -> RetrievalReport:
+    answerable = [i for i in items if i.answerable]
+    h1: list[float] = []
+    h5: list[float] = []
+    rr: list[float] = []
+    by_kind: dict[str, list[float]] = {}
+    latencies: list[float] = []
+    misses: list[str] = []
+    for item in answerable:
+        start = time.perf_counter()
+        hits = retriever.search(item.question, k=depth, mode=mode)
+        latencies.append((time.perf_counter() - start) * 1000)
+        ranked = ranked_peps(h.chunk.pep for h in hits)
+        h1.append(hit_at(ranked, item.gold_peps, 1))
+        h5.append(hit_at(ranked, item.gold_peps, 5))
+        rr.append(reciprocal_rank(ranked, item.gold_peps, 10))
+        by_kind.setdefault(item.kind, []).append(h5[-1])
+        if not h5[-1]:
+            misses.append(item.id)
+    return RetrievalReport(
+        mode=str(Mode(mode)),
+        questions=len(answerable),
+        hit_at_1=_mean(h1),
+        hit_at_5=_mean(h5),
+        mrr_at_10=_mean(rr),
+        hit_at_5_by_kind={k: _mean(v) for k, v in sorted(by_kind.items())},
+        latency_ms_p50=statistics.median(latencies) if latencies else 0.0,
+        misses=misses,
+    )
+
+
+def retrieval_table(reports: Sequence[RetrievalReport]) -> str:
+    kinds = sorted({k for r in reports for k in r.hit_at_5_by_kind})
+    header = ["Mode", "Hit@1", "Hit@5", "MRR@10", *(f"Hit@5 ({k})" for k in kinds), "p50 latency"]
+    rows = [
+        [
+            f"`{r.mode}`",
+            _pct(r.hit_at_1),
+            _pct(r.hit_at_5),
+            f"{r.mrr_at_10:.3f}",
+            *(_pct(r.hit_at_5_by_kind.get(k, 0.0)) for k in kinds),
+            f"{r.latency_ms_p50:.1f} ms",
+        ]
+        for r in reports
+    ]
+    return _markdown_table(header, rows)
+
+
+# --- answers ---------------------------------------------------------------------------
+
+JUDGE_PROMPT = """You grade answers from a question answering system over the Python PEPs.
+
+<question>{question}</question>
+<reference_answer>{reference}</reference_answer>
+<retrieved_passages>
+{passages}
+</retrieved_passages>
+<system_answer>{answer}</system_answer>
+
+Grade two things.
+1. correctness: does the system answer agree with the reference answer on the key facts?
+   "yes" if it states them, "partial" if it states some or is vague, "no" if it misses or
+   contradicts them. Extra correct detail is fine.
+2. faithful: is every factual claim in the system answer supported by the retrieved passages?
+   Judge only against the passages, not your own knowledge.
+Give a one sentence reason."""
+
+
+class Grade(BaseModel):
+    correctness: Literal["yes", "partial", "no"]
+    faithful: bool
+    reason: str
+
+
+Judge = Callable[[EvalItem, Answer], Grade]
+
+
+def claude_judge(client: Any, model: str, budget: Any = None) -> Judge:
+    def judge(item: EvalItem, answer: Answer) -> Grade:
+        passages = "\n\n".join(
+            f"[{i}] {h.chunk.header}\n{h.chunk.text}" for i, h in enumerate(answer.hits, start=1)
+        )
+        response = client.messages.parse(
+            model=model,
+            max_tokens=4000,
+            output_config={"effort": "low"},
+            messages=[
+                {
+                    "role": "user",
+                    "content": JUDGE_PROMPT.format(
+                        question=item.question,
+                        reference=item.reference,
+                        passages=passages,
+                        answer=answer.text,
+                    ),
+                }
+            ],
+            output_format=Grade,
+        )
+        if budget is not None:
+            budget.record_response(model, response, tag="judge")
+        parsed: Grade = response.parsed_output
+        return parsed
+
+    return judge
+
+
+@dataclass
+class AnswerResult:
+    id: str
+    kind: str
+    question: str
+    answer: str
+    cited_peps: list[int]
+    gold_peps: list[int]
+    abstained: bool
+    correctness: str | None
+    faithful: bool | None
+    reason: str
+    cost_usd: float | None
+    latency_ms: float
+
+
+@dataclass
+class AnswerReport:
+    model: str
+    questions: int
+    correct: float
+    correct_or_partial: float
+    faithful: float
+    cites_gold_pep: float
+    false_abstention: float
+    correct_abstention: float
+    cost_per_query_usd: float | None
+    latency_ms_p50: float
+    latency_ms_p95: float
+    results: list[AnswerResult]
+
+    def to_json(self) -> str:
+        return json.dumps(asdict(self), indent=2)
+
+
+def evaluate_answers(answerer: Answerer, items: Sequence[EvalItem], judge: Judge) -> AnswerReport:
+    results: list[AnswerResult] = []
+    for item in items:
+        answer = answerer.ask(item.question)
+        grade = judge(item, answer) if item.answerable and not answer.abstained else None
+        results.append(
+            AnswerResult(
+                id=item.id,
+                kind=item.kind,
+                question=item.question,
+                answer=answer.text,
+                cited_peps=answer.cited_peps,
+                gold_peps=item.gold_peps,
+                abstained=answer.abstained,
+                correctness=grade.correctness if grade else ("no" if item.answerable else None),
+                faithful=grade.faithful if grade else None,
+                reason=grade.reason if grade else "",
+                cost_usd=answer.cost_usd,
+                latency_ms=answer.retrieval_ms + answer.generation_ms,
+            )
+        )
+    return summarize_answers(answerer.model, results)
+
+
+def summarize_answers(model: str, results: list[AnswerResult]) -> AnswerReport:
+    answerable = [r for r in results if r.kind != "unanswerable"]
+    unanswerable = [r for r in results if r.kind == "unanswerable"]
+    answered = [r for r in answerable if not r.abstained]
+    costs = [r.cost_usd for r in results if r.cost_usd is not None]
+    latencies = sorted(r.latency_ms for r in results)
+    return AnswerReport(
+        model=model,
+        questions=len(results),
+        correct=_mean([r.correctness == "yes" for r in answerable]),
+        correct_or_partial=_mean([r.correctness in ("yes", "partial") for r in answerable]),
+        faithful=_mean([bool(r.faithful) for r in answered]),
+        cites_gold_pep=_mean([bool(set(r.cited_peps) & set(r.gold_peps)) for r in answered]),
+        false_abstention=_mean([r.abstained for r in answerable]),
+        correct_abstention=_mean([r.abstained for r in unanswerable]),
+        cost_per_query_usd=sum(costs) / len(costs) if costs else None,
+        latency_ms_p50=statistics.median(latencies) if latencies else 0.0,
+        latency_ms_p95=latencies[min(len(latencies) - 1, int(0.95 * len(latencies)))] if latencies else 0.0,
+        results=results,
+    )
+
+
+def answer_table(reports: Sequence[AnswerReport]) -> str:
+    header = [
+        "Model",
+        "Correct",
+        "Correct or partial",
+        "Faithful",
+        "Cites a gold PEP",
+        "Declines unanswerable",
+        "Wrongly declines",
+        "Cost / query",
+        "p50 latency",
+    ]
+    rows = [
+        [
+            f"`{r.model}`",
+            _pct(r.correct),
+            _pct(r.correct_or_partial),
+            _pct(r.faithful),
+            _pct(r.cites_gold_pep),
+            _pct(r.correct_abstention),
+            _pct(r.false_abstention),
+            f"${r.cost_per_query_usd:.4f}" if r.cost_per_query_usd is not None else "n/a",
+            f"{r.latency_ms_p50 / 1000:.1f} s",
+        ]
+        for r in reports
+    ]
+    return _markdown_table(header, rows)
+
+
+# --- helpers ---------------------------------------------------------------------------
+
+
+def _mean(values: Sequence[float | bool]) -> float:
+    return sum(float(v) for v in values) / len(values) if values else 0.0
+
+
+def _pct(value: float) -> str:
+    return f"{value * 100:.1f}%"
+
+
+def _markdown_table(header: list[str], rows: list[list[str]]) -> str:
+    lines = ["| " + " | ".join(header) + " |", "|" + "|".join(" --- " for _ in header) + "|"]
+    lines += ["| " + " | ".join(row) + " |" for row in rows]
+    return "\n".join(lines)
