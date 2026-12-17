@@ -4,14 +4,16 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from importlib.resources import files
+from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from askpeps import __version__
 from askpeps.generation import Answerer
+from askpeps.ratelimit import RateLimiter
 from askpeps.retrieval import Mode, Retriever
 
 
@@ -26,7 +28,12 @@ class SearchRequest(BaseModel):
     mode: Mode | None = None
 
 
-def create_app(retriever: Retriever, answerer: Answerer | None) -> FastAPI:
+def create_app(
+    retriever: Retriever,
+    answerer: Answerer | None,
+    limiter: RateLimiter | None = None,
+    results_dir: Path | None = None,
+) -> FastAPI:
     app = FastAPI(title="askpeps", version=__version__, summary="Answers about Python, cited from the PEPs")
 
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)
@@ -51,11 +58,24 @@ def create_app(retriever: Retriever, answerer: Answerer | None) -> FastAPI:
             "hits": [{"score": h.score, **asdict(h.chunk)} for h in hits],
         }
 
+    @app.get("/results")
+    def results() -> dict[str, Any]:
+        """The eval tables from evals/results, for the web page."""
+        tables: dict[str, Any] = {}
+        if results_dir is not None:
+            for name in ("retrieval", "answers"):
+                path = results_dir / f"{name}.md"
+                if path.exists():
+                    tables[name] = parse_markdown_table(path.read_text(encoding="utf-8"))
+        return tables
+
     @app.post("/ask")
-    def ask(request: AskRequest) -> dict[str, Any]:
+    def ask(request: AskRequest, http: Request) -> dict[str, Any]:
         if answerer is None:
             raise HTTPException(503, "Answers need an LLM: set GEMINI_API_KEY, or ASKPEPS_PROVIDER=ollama.")
         _check_mode(retriever, request.mode)
+        if limiter is not None and (reason := limiter.check(_client_id(http))):
+            raise HTTPException(429, reason)
         answer = answerer.ask(request.question, mode=request.mode)
         return {
             "question": answer.question,
@@ -70,6 +90,25 @@ def create_app(retriever: Retriever, answerer: Answerer | None) -> FastAPI:
         }
 
     return app
+
+
+def _client_id(request: Request) -> str:
+    # Hosts such as Hugging Face Spaces sit behind a proxy that sets X-Forwarded-For.
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def parse_markdown_table(text: str) -> dict[str, list[Any]]:
+    lines = [line.strip() for line in text.splitlines() if line.strip().startswith("|")]
+    if len(lines) < 2:
+        return {"header": [], "rows": []}
+
+    def cells(line: str) -> list[str]:
+        return [c.strip().strip("`") for c in line.strip("|").split("|")]
+
+    return {"header": cells(lines[0]), "rows": [cells(line) for line in lines[2:]]}
 
 
 def _check_mode(retriever: Retriever, mode: Mode | None) -> None:

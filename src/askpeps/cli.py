@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import textwrap
 from dataclasses import asdict
@@ -37,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("serve", help="run the HTTP API and web page")
     p.add_argument("--host", default="127.0.0.1")
-    p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
 
     p = sub.add_parser("eval-retrieval", help="score retrieval modes on the eval set (no API key)")
     p.add_argument("--dataset", type=Path, default=Path("evals/questions.jsonl"))
@@ -153,7 +154,15 @@ def _serve(args: argparse.Namespace, settings: Settings) -> int:
     except LLMError as exc:
         print(f"{exc}. /ask is disabled, /search still works.", file=sys.stderr)
     try:
-        uvicorn.run(create_app(retriever, answerer), host=args.host, port=args.port)
+        limiter = None
+        if settings.ask_per_minute or settings.ask_per_day:
+            from askpeps.ratelimit import RateLimiter
+
+            limiter = RateLimiter(
+                per_client=settings.ask_per_minute or 10**9, daily=settings.ask_per_day or None
+            )
+        app = create_app(retriever, answerer, limiter=limiter, results_dir=settings.results_dir)
+        uvicorn.run(app, host=args.host, port=args.port)
     finally:
         retriever.close()
     return 0

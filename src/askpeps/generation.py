@@ -48,6 +48,7 @@ class Source:
     title: str
     section: str
     url: str
+    status: str
     excerpt: str
 
 
@@ -149,6 +150,7 @@ def resolve_citations(question: str, output: ModelAnswer, hits: list[Hit], model
             title=hits[i].chunk.title,
             section=hits[i].chunk.section,
             url=hits[i].chunk.url,
+            status=hits[i].chunk.status,
             excerpt=hits[i].chunk.text[:300],
         )
         for i, n in sorted(renumber.items(), key=lambda item: item[1])

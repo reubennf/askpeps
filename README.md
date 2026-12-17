@@ -4,8 +4,11 @@
 [![Retrieval eval](https://github.com/reubennf/askpeps/actions/workflows/retrieval-eval.yml/badge.svg)](https://github.com/reubennf/askpeps/actions/workflows/retrieval-eval.yml)
 ![Python](https://img.shields.io/badge/python-3.12%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+[![Live demo](https://img.shields.io/badge/demo-Hugging%20Face%20Space-yellow)](https://huggingface.co/spaces/reubennf/askpeps)
 
 Ask a question about Python and get a short answer grounded in the PEPs (Python Enhancement Proposals), with a citation for every claim, or an honest "I couldn't find this in the PEPs." Everything runs on free models: local embeddings, and answers from the Gemini API free tier or a fully local model through Ollama.
+
+**Live demo: [huggingface.co/spaces/reubennf/askpeps](https://huggingface.co/spaces/reubennf/askpeps)**. Ask a question, switch the search method to see retrieval change the answer, and open "How good is it?" for the eval results. It runs on a free CPU Space, so the first visit after a quiet spell takes a minute to wake up.
 
 ```text
 $ askpeps search "pattern matching guard" --mode bm25 -k 3
@@ -125,6 +128,7 @@ uv run askpeps serve
 | --- | --- |
 | `POST /ask` `{"question": "...", "mode": "hybrid+rerank"}` | Answer, sources with excerpts, tokens and timings |
 | `POST /search` `{"query": "...", "k": 6, "mode": "bm25"}` | The retrieved chunks only (no LLM call) |
+| `GET /results` | The eval tables as JSON, for the web page |
 | `GET /health` | Index size and which features are on |
 
 `mode` is optional and one of `bm25`, `dense`, `hybrid`, `hybrid+rerank` (default), so you can compare them live.
@@ -166,11 +170,21 @@ Why things are the way they are, and what I would say about them in a review.
 - Free tier limits are set by Google and change; a full answer eval makes about 130 calls. If you hit a daily limit, rerun the next day and it resumes where it stopped.
 - No conversation memory: each question is answered on its own.
 
+## Deploy your own demo
+
+The [deploy workflow](.github/workflows/deploy-space.yml) pushes the app to a free Hugging Face Docker Space on every change to `main`. The Space builds the image, index included (about 30 minutes the first time), and serves the web page on port 8000.
+
+1. Create a Hugging Face account and a write token at huggingface.co/settings/tokens.
+2. In the GitHub repo, add the secret `HF_TOKEN` (and `GEMINI_API_KEY`, which the workflow copies to the Space as a secret). The Space name defaults to `<your GitHub user>/askpeps`; set the repo variable `HF_SPACE` to change it.
+3. Run the workflow, or push to `main`.
+
+A public demo spends your free Gemini quota, so `/ask` is capped per visitor (`ASKPEPS_ASK_PER_MINUTE`, default 6 in the image) and per day (`ASKPEPS_ASK_PER_DAY`, default 500). `/search` and the results page have no cap and need no key.
+
 ## Development
 
 ```bash
 uv sync
-uv run pytest          # 61 tests, offline (fake models), with coverage
+uv run pytest          # 66 tests, offline (fake models), with coverage
 uv run ruff check . && uv run ruff format --check .
 uv run mypy            # strict
 ```

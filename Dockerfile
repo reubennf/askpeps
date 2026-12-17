@@ -13,6 +13,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 COPY src ./src
 COPY prices.json ./
+COPY evals/results ./evals/results
 RUN uv sync --frozen --no-dev
 
 # Build the index into the image, so the container starts ready to answer.
@@ -20,5 +21,13 @@ RUN uv sync --frozen --no-dev
 ARG BUILD_INDEX=1
 RUN if [ "$BUILD_INDEX" = "1" ]; then askpeps download && askpeps index; fi
 
+# Hosts such as Hugging Face Spaces run the container as a non-root user,
+# and the embedded vector store needs to write a lock file next to the index.
+RUN mkdir -p /app/data /app/models && chmod -R a+rwX /app/data /app/models
+
+# Protect the free Gemini quota on a public demo: per-visitor and daily caps
+# on /ask. Override with env vars (0 turns a cap off).
+ENV ASKPEPS_ASK_PER_MINUTE=6 ASKPEPS_ASK_PER_DAY=500
+
 EXPOSE 8000
-CMD ["askpeps", "serve", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["askpeps", "serve", "--host", "0.0.0.0"]

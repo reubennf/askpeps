@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     thinking_level: str | None = None  # e.g. "low" for thinking models such as gemini-3.8-flash
     top_k: int = 6
     prices_file: Path = Path("prices.json")
+    results_dir: Path = Path("evals/results")
+    # Public demo protection: questions per visitor per minute, and per day in total (0 = off).
+    ask_per_minute: int = 0
+    ask_per_day: int = 0
     budget_usd: float | None = None
 
     @property

@@ -1,0 +1,83 @@
+name: Deploy demo to Hugging Face Spaces
+
+# Pushes the app to a Docker Space, which rebuilds it (index included).
+# Needs the repo secret HF_TOKEN (a Hugging Face write token). The Space
+# defaults to <owner>/askpeps; set the repo variable HF_SPACE to change it.
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "Dockerfile", "pyproject.toml", "uv.lock", "prices.json", "evals/results/**", "README.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-space
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_SPACE: ${{ vars.HF_SPACE || format('{0}/askpeps', github.repository_owner) }}
+    steps:
+      - name: Skip without a token
+        if: env.HF_TOKEN == ''
+        run: echo "::notice::HF_TOKEN secret not set, skipping the Space deploy."
+
+      - uses: actions/checkout@v7
+        if: env.HF_TOKEN != ''
+
+      - name: Build the Space contents
+        if: env.HF_TOKEN != ''
+        run: |
+          mkdir -p /tmp/space
+          cp -r Dockerfile pyproject.toml uv.lock prices.json src /tmp/space/
+          mkdir -p /tmp/space/evals && cp -r evals/results /tmp/space/evals/
+          # Spaces read their settings from YAML front matter in README.md.
+          {
+            echo "---"
+            echo "title: askpeps"
+            echo "emoji: 🐍"
+            echo "colorFrom: blue"
+            echo "colorTo: yellow"
+            echo "sdk: docker"
+            echo "app_port: 8000"
+            echo "pinned: false"
+            echo "license: mit"
+            echo "short_description: Answers about Python, cited from the PEPs"
+            echo "---"
+            echo
+            cat README.md
+          } > /tmp/space/README.md
+
+      - name: Create the Space if needed and set its Gemini key
+        if: env.HF_TOKEN != ''
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          owner="${HF_SPACE%%/*}"; name="${HF_SPACE#*/}"
+          code=$(curl -s -o /tmp/create.json -w '%{http_code}' -X POST https://huggingface.co/api/repos/create \
+            -H "Authorization: Bearer ${HF_TOKEN}" -H "Content-Type: application/json" \
+            -d "{\"type\":\"space\",\"name\":\"${name}\",\"organization\":\"${owner}\",\"sdk\":\"docker\",\"private\":false}")
+          echo "Create Space: HTTP ${code} (409 means it already exists)"
+          if [ -n "${GEMINI_API_KEY}" ]; then
+            jq -n --arg v "${GEMINI_API_KEY}" '{key: "GEMINI_API_KEY", value: $v}' \
+              | curl -sf -X POST "https://huggingface.co/api/spaces/${HF_SPACE}/secrets" \
+                  -H "Authorization: Bearer ${HF_TOKEN}" -H "Content-Type: application/json" --data @- \
+              && echo "Space secret GEMINI_API_KEY set from the repo secret."
+          else
+            echo "::notice::No GEMINI_API_KEY repo secret: add it as a Space secret by hand, or the demo runs search-only."
+          fi
+
+      - name: Push to the Space
+        if: env.HF_TOKEN != ''
+        working-directory: /tmp/space
+        run: |
+          git init -q -b main
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "Deploy ${GITHUB_SHA::7} from GitHub"
+          user="${HF_SPACE%%/*}"
+          git push --force "https://${user}:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" main
+          echo "Deployed to https://huggingface.co/spaces/${HF_SPACE}"

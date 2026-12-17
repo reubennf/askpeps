@@ -94,6 +94,8 @@ def test_full_flow(env: Path, capsys: pytest.CaptureFixture[str], monkeypatch: p
     monkeypatch.setattr("uvicorn.run", lambda app, host, port: started.update(host=host, port=port))
     assert cli.main(["serve", "--port", "9000"]) == 0
     assert started == {"host": "127.0.0.1", "port": 9000}
+    monkeypatch.setenv("ASKPEPS_ASK_PER_MINUTE", "5")
+    assert cli.main(["serve"]) == 0
 
     def no_key(*args: Any) -> None:
         raise LLMError("Set GEMINI_API_KEY")
