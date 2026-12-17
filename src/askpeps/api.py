@@ -54,13 +54,14 @@ def create_app(retriever: Retriever, answerer: Answerer | None) -> FastAPI:
     @app.post("/ask")
     def ask(request: AskRequest) -> dict[str, Any]:
         if answerer is None:
-            raise HTTPException(503, "Answers need an Anthropic API key. Set ANTHROPIC_API_KEY.")
+            raise HTTPException(503, "Answers need an LLM: set GEMINI_API_KEY, or ASKPEPS_PROVIDER=ollama.")
         _check_mode(retriever, request.mode)
         answer = answerer.ask(request.question, mode=request.mode)
         return {
             "question": answer.question,
             "answer": answer.text,
             "abstained": answer.abstained,
+            "invalid_citations": answer.invalid_citations,
             "sources": [asdict(s) for s in answer.sources],
             "model": answer.model,
             "usage": {"input_tokens": answer.input_tokens, "output_tokens": answer.output_tokens},

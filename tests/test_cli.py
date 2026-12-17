@@ -7,20 +7,19 @@ from typing import Any
 import pytest
 
 from askpeps import cli, index, models
-from askpeps.evals import Grade
+from askpeps import llm as llm_module
+from askpeps.llm import LLMError
 from askpeps.models import HashingEmbedder, OverlapReranker
-from tests.conftest import FakeClient, fake_response, text_block
+from tests.conftest import FakeLLM, answer_reply
 
 
-class FakeAnthropic(FakeClient):
-    def __init__(self) -> None:
-        super().__init__(fake_response([text_block("It assigns inside expressions.", [(0, "quote")])]))
-        self.messages = self
+def fake_make_llm(provider: str, model: str | None = None, thinking_level: str | None = None) -> FakeLLM:
+    def reply(system: str, prompt: str) -> dict[str, Any]:
+        if "grader" in system:
+            return {"correctness": "yes", "faithful": True, "reason": "ok"}
+        return answer_reply("It assigns inside expressions [1].")
 
-    def parse(self, **kwargs: Any) -> Any:
-        response = fake_response([], model=kwargs["model"])
-        response.parsed_output = Grade(correctness="yes", faithful=True, reason="ok")
-        return response
+    return FakeLLM(reply, name=model or "gemini-3.5-flash-lite")
 
 
 @pytest.fixture
@@ -30,7 +29,7 @@ def env(tmp_path: Path, peps_dir: Path, monkeypatch: pytest.MonkeyPatch) -> Path
     monkeypatch.setattr(models, "FastEmbedEmbedder", lambda model: HashingEmbedder())
     monkeypatch.setattr(index, "FastEmbedEmbedder", lambda model: HashingEmbedder())
     monkeypatch.setattr(index, "FastEmbedReranker", lambda model: OverlapReranker())
-    monkeypatch.setattr("anthropic.Anthropic", FakeAnthropic)
+    monkeypatch.setattr(llm_module, "make_llm", fake_make_llm)
 
     # `download` reads a tarball of the python/peps repo: serve one built from the fixtures.
     buffer = io.BytesIO()
@@ -66,23 +65,24 @@ def test_full_flow(env: Path, capsys: pytest.CaptureFixture[str], monkeypatch: p
 
     assert cli.main(["ask", "What is the walrus operator?"]) == 0
     printed = capsys.readouterr().out
-    assert "It assigns inside expressions. [1]" in printed
-    assert "$" in printed
+    assert "It assigns inside expressions [1]." in printed
+    assert "1000 in / 200 out tokens" in printed
 
     assert cli.main(["eval-answers", "--dataset", str(dataset), "--out", str(out)]) == 0
-    assert "`claude-opus-5-5`" in (out / "answers.md").read_text()
-    assert json.loads((out / "answers-claude-opus-5-5.json").read_text())["correct"] == 1.0
+    assert "`gemini-3.5-flash-lite`" in (out / "answers.md").read_text()
+    assert json.loads((out / "answers-gemini-3.5-flash-lite.json").read_text())["correct"] == 1.0
 
     started: dict[str, Any] = {}
     monkeypatch.setattr("uvicorn.run", lambda app, host, port: started.update(host=host, port=port))
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
     assert cli.main(["serve", "--port", "9000"]) == 0
     assert started == {"host": "127.0.0.1", "port": 9000}
-    assert "/ask is disabled" in capsys.readouterr().err
 
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    def no_key(*args: Any) -> None:
+        raise LLMError("Set GEMINI_API_KEY")
+
+    monkeypatch.setattr(llm_module, "make_llm", no_key)
     assert cli.main(["serve"]) == 0
+    assert "/ask is disabled" in capsys.readouterr().err
 
 
 def test_index_without_download(env: Path) -> None:

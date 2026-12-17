@@ -2,16 +2,17 @@ import json
 from pathlib import Path
 
 import pytest
+from llmbudget import Budget, PriceTable
 
 from askpeps.evals import (
     AnswerResult,
     EvalItem,
     Grade,
     answer_table,
-    claude_judge,
     evaluate_answers,
     evaluate_retrieval,
     hit_at,
+    llm_judge,
     load_dataset,
     ranked_peps,
     reciprocal_rank,
@@ -20,7 +21,7 @@ from askpeps.evals import (
 )
 from askpeps.generation import NOT_FOUND, Answer, Answerer
 from askpeps.retrieval import Retriever
-from tests.conftest import FakeClient, fake_response, text_block
+from tests.conftest import FakeLLM, answer_reply
 
 DATASET = Path(__file__).parent.parent / "evals" / "questions.jsonl"
 
@@ -70,22 +71,18 @@ def test_evaluate_retrieval(retriever: Retriever) -> None:
     assert "`bm25`" in table
 
 
-class ScriptedClient(FakeClient):
-    """Answers the capital question with NOT_FOUND and everything else with a citation."""
-
-    def _create(self, **kwargs: object) -> object:
-        self.requests.append(kwargs)
-        question = kwargs["messages"][0]["content"][-1]["text"]  # type: ignore[index]
-        if "Australia" in question:
-            return fake_response([text_block(NOT_FOUND)])
-        return fake_response([text_block("Answer.", [(0, "quote")])])
+def scripted(system: str, prompt: str) -> dict[str, object]:
+    """Declines the capital question, answers everything else with a citation."""
+    if "Australia" in prompt:
+        return answer_reply(NOT_FOUND, found=False)
+    return answer_reply("Answer [1].")
 
 
 def test_evaluate_answers(retriever: Retriever) -> None:
     def judge(item: EvalItem, answer: Answer) -> Grade:
         return Grade(correctness="yes" if item.kind == "keyword" else "partial", faithful=True, reason="ok")
 
-    answerer = Answerer(ScriptedClient(None), retriever)
+    answerer = Answerer(FakeLLM(scripted), retriever)
     report = evaluate_answers(answerer, ITEMS, judge)
     assert report.questions == 3
     assert report.correct == 0.5
@@ -93,44 +90,35 @@ def test_evaluate_answers(retriever: Retriever) -> None:
     assert report.faithful == 1.0
     assert report.correct_abstention == 1.0
     assert report.false_abstention == 0.0
-    assert report.cost_per_query_usd is None
-    assert json.loads(report.to_json())["model"] == "claude-opus-5-5"
-    assert "`claude-opus-5-5`" in answer_table([report])
+    assert report.tokens_per_query == 1200
+    assert report.invalid_citations == 0
+    assert json.loads(report.to_json())["model"] == "fake-model"
+    assert "`fake-model`" in answer_table([report])
 
 
 def test_summarize_counts_abstention_on_answerable_as_wrong() -> None:
     results = [
-        AnswerResult("k1", "keyword", "q", NOT_FOUND, [], [1], True, "no", None, "", 0.01, 100.0),
-        AnswerResult("k2", "keyword", "q", "a", [1], [1], False, "yes", True, "", 0.03, 300.0),
+        AnswerResult("k1", "keyword", "q", NOT_FOUND, [], [1], True, "no", None, "", 0, 1000, 100.0),
+        AnswerResult("k2", "keyword", "q", "a", [1], [1], False, "yes", True, "", 2, 3000, 300.0),
     ]
     report = summarize_answers("m", results)
     assert report.false_abstention == 0.5
     assert report.correct == 0.5
     assert report.cites_gold_pep == 1.0
-    assert report.cost_per_query_usd == pytest.approx(0.02)
-    assert "$0.0200" in answer_table([report])
+    assert report.tokens_per_query == 2000
+    assert report.invalid_citations == 2
+    assert "2,000" in answer_table([report])
 
 
-def test_claude_judge_builds_request(retriever: Retriever) -> None:
-    class ParseClient:
-        def __init__(self) -> None:
-            self.kwargs: dict[str, object] = {}
-
-        @property
-        def messages(self) -> "ParseClient":
-            return self
-
-        def parse(self, **kwargs: object) -> object:
-            self.kwargs = kwargs
-            return type("R", (), {"parsed_output": Grade(correctness="yes", faithful=True, reason="r")})()
-
-    client = ParseClient()
-    answerer = Answerer(FakeClient(fake_response([text_block("Walrus.", [(0, "q")])])), retriever)
-    answer = answerer.ask(ITEMS[0].question)
-    grade = claude_judge(client, "claude-sonnet-5-5")(ITEMS[0], answer)
+def test_llm_judge_builds_request(retriever: Retriever) -> None:
+    judge_llm = FakeLLM({"correctness": "yes", "faithful": True, "reason": "r"}, name="judge-model")
+    answer = Answerer(FakeLLM(answer_reply("Walrus [1].")), retriever).ask(ITEMS[0].question)
+    budget = Budget(PriceTable())
+    grade = llm_judge(judge_llm, budget)(ITEMS[0], answer)
     assert grade.correctness == "yes"
-    assert client.kwargs["model"] == "claude-sonnet-5-5"
-    assert client.kwargs["output_format"] is Grade
-    prompt = client.kwargs["messages"][0]["content"]  # type: ignore[index]
+    _, prompt = judge_llm.calls[0]
     assert "It assigns in an expression." in prompt
-    assert "Walrus." in prompt
+    assert "Walrus [1]." in prompt
+    assert "[1] PEP " in prompt
+    assert budget.summary()["judge-model"].calls == 1
+    assert llm_judge(judge_llm)(ITEMS[0], answer).faithful

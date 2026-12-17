@@ -1,8 +1,7 @@
 {
-  "_comment": "US dollars per million tokens, from the Claude pricing page (checked 2026-12-16). Prices change: check https://platform.claude.com/docs/en/about-claude/pricing before trusting cost numbers.",
-  "claude-opus-5-5": {"input": 4.0, "output": 20.0, "cached_input": 0.2},
-  "claude-sonnet-5-5": {"input": 2.0, "output": 10.0, "cached_input": 0.1},
-  "claude-haiku-5-5": {"input": 0.1, "output": 0.5, "cached_input": 0.01},
-  "claude-sonnet-5": {"input": 2.0, "output": 10.0, "cached_input": 0.2},
-  "claude-opus-4-8": {"input": 5.0, "output": 25.0, "cached_input": 0.5}
+  "_comment": "US dollars per million tokens. The Gemini API free tier and local Ollama models cost nothing, so all prices are 0 and llmbudget is used to count tokens. If you move to a paid tier, put its prices here to get real cost numbers.",
+  "gemini": {"input": 0.0, "output": 0.0},
+  "gemma": {"input": 0.0, "output": 0.0},
+  "qwen": {"input": 0.0, "output": 0.0},
+  "llama": {"input": 0.0, "output": 0.0}
 }

@@ -1,4 +1,4 @@
-"""Evaluation: retrieval metrics (no API key needed) and answer quality (Claude as judge)."""
+"""Evaluation: retrieval metrics (no API key needed) and answer quality (an LLM as judge)."""
 
 from __future__ import annotations
 
@@ -8,11 +8,13 @@ import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
+from llmbudget import Budget
 from pydantic import BaseModel
 
-from askpeps.generation import Answer, Answerer
+from askpeps.generation import Answer, Answerer, format_passages, record_usage
+from askpeps.llm import LLM
 from askpeps.retrieval import Mode, Retriever
 
 Kind = Literal["keyword", "paraphrase", "unanswerable"]
@@ -157,33 +159,23 @@ class Grade(BaseModel):
 
 Judge = Callable[[EvalItem, Answer], Grade]
 
+JUDGE_SYSTEM = "You are a strict, fair grader. Reply only with the requested JSON."
 
-def claude_judge(client: Any, model: str, budget: Any = None) -> Judge:
+
+def llm_judge(llm: LLM, budget: Budget | None = None) -> Judge:
+    """Grade answers with an LLM. Use a different (ideally stronger) model than the one graded."""
+
     def judge(item: EvalItem, answer: Answer) -> Grade:
-        passages = "\n\n".join(
-            f"[{i}] {h.chunk.header}\n{h.chunk.text}" for i, h in enumerate(answer.hits, start=1)
+        prompt = JUDGE_PROMPT.format(
+            question=item.question,
+            reference=item.reference,
+            passages=format_passages(answer.hits),
+            answer=answer.text,
         )
-        response = client.messages.parse(
-            model=model,
-            max_tokens=4000,
-            output_config={"effort": "low"},
-            messages=[
-                {
-                    "role": "user",
-                    "content": JUDGE_PROMPT.format(
-                        question=item.question,
-                        reference=item.reference,
-                        passages=passages,
-                        answer=answer.text,
-                    ),
-                }
-            ],
-            output_format=Grade,
-        )
+        completion = llm.generate(JUDGE_SYSTEM, prompt, Grade)
         if budget is not None:
-            budget.record_response(model, response, tag="judge")
-        parsed: Grade = response.parsed_output
-        return parsed
+            record_usage(budget, llm.name, completion.input_tokens, completion.output_tokens, tag="judge")
+        return completion.parsed
 
     return judge
 
@@ -200,7 +192,8 @@ class AnswerResult:
     correctness: str | None
     faithful: bool | None
     reason: str
-    cost_usd: float | None
+    invalid_citations: int
+    tokens: int
     latency_ms: float
 
 
@@ -214,7 +207,8 @@ class AnswerReport:
     cites_gold_pep: float
     false_abstention: float
     correct_abstention: float
-    cost_per_query_usd: float | None
+    invalid_citations: int
+    tokens_per_query: float
     latency_ms_p50: float
     latency_ms_p95: float
     results: list[AnswerResult]
@@ -223,10 +217,12 @@ class AnswerReport:
         return json.dumps(asdict(self), indent=2)
 
 
-def evaluate_answers(answerer: Answerer, items: Sequence[EvalItem], judge: Judge) -> AnswerReport:
+def evaluate_answers(
+    answerer: Answerer, items: Sequence[EvalItem], judge: Judge, mode: Mode | str | None = None
+) -> AnswerReport:
     results: list[AnswerResult] = []
     for item in items:
-        answer = answerer.ask(item.question)
+        answer = answerer.ask(item.question, mode=mode)
         grade = judge(item, answer) if item.answerable and not answer.abstained else None
         results.append(
             AnswerResult(
@@ -240,7 +236,8 @@ def evaluate_answers(answerer: Answerer, items: Sequence[EvalItem], judge: Judge
                 correctness=grade.correctness if grade else ("no" if item.answerable else None),
                 faithful=grade.faithful if grade else None,
                 reason=grade.reason if grade else "",
-                cost_usd=answer.cost_usd,
+                invalid_citations=answer.invalid_citations,
+                tokens=answer.input_tokens + answer.output_tokens,
                 latency_ms=answer.retrieval_ms + answer.generation_ms,
             )
         )
@@ -251,7 +248,6 @@ def summarize_answers(model: str, results: list[AnswerResult]) -> AnswerReport:
     answerable = [r for r in results if r.kind != "unanswerable"]
     unanswerable = [r for r in results if r.kind == "unanswerable"]
     answered = [r for r in answerable if not r.abstained]
-    costs = [r.cost_usd for r in results if r.cost_usd is not None]
     latencies = sorted(r.latency_ms for r in results)
     return AnswerReport(
         model=model,
@@ -262,7 +258,8 @@ def summarize_answers(model: str, results: list[AnswerResult]) -> AnswerReport:
         cites_gold_pep=_mean([bool(set(r.cited_peps) & set(r.gold_peps)) for r in answered]),
         false_abstention=_mean([r.abstained for r in answerable]),
         correct_abstention=_mean([r.abstained for r in unanswerable]),
-        cost_per_query_usd=sum(costs) / len(costs) if costs else None,
+        invalid_citations=sum(r.invalid_citations for r in results),
+        tokens_per_query=_mean([r.tokens for r in results]),
         latency_ms_p50=statistics.median(latencies) if latencies else 0.0,
         latency_ms_p95=latencies[min(len(latencies) - 1, int(0.95 * len(latencies)))] if latencies else 0.0,
         results=results,
@@ -278,7 +275,8 @@ def answer_table(reports: Sequence[AnswerReport]) -> str:
         "Cites a gold PEP",
         "Declines unanswerable",
         "Wrongly declines",
-        "Cost / query",
+        "Invalid citations",
+        "Tokens / query",
         "p50 latency",
     ]
     rows = [
@@ -290,7 +288,8 @@ def answer_table(reports: Sequence[AnswerReport]) -> str:
             _pct(r.cites_gold_pep),
             _pct(r.correct_abstention),
             _pct(r.false_abstention),
-            f"${r.cost_per_query_usd:.4f}" if r.cost_per_query_usd is not None else "n/a",
+            str(r.invalid_citations),
+            f"{r.tokens_per_query:,.0f}",
             f"{r.latency_ms_p50 / 1000:.1f} s",
         ]
         for r in reports

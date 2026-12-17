@@ -1,13 +1,14 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from pydantic import BaseModel
 
 from askpeps.index import build_index, open_retriever
+from askpeps.llm import Completion
 from askpeps.models import HashingEmbedder, OverlapReranker
 from askpeps.retrieval import Retriever
 
@@ -33,34 +34,23 @@ def retriever(index_dir: Path) -> Iterator[Retriever]:
     r.close()
 
 
-def text_block(text: str, citations: list[tuple[int, str]] | None = None) -> SimpleNamespace:
-    return SimpleNamespace(
-        type="text",
-        text=text,
-        citations=[
-            SimpleNamespace(type="search_result_location", search_result_index=i, cited_text=t)
-            for i, t in (citations or [])
-        ],
-    )
+class FakeLLM:
+    """Stands in for a real model: records prompts and returns scripted JSON."""
+
+    def __init__(
+        self, reply: Callable[[str, str], dict[str, Any]] | dict[str, Any], name: str = "fake-model"
+    ):
+        self.name = name
+        self.reply = reply
+        self.calls: list[tuple[str, str]] = []
+
+    def generate[T: BaseModel](self, system: str, prompt: str, schema: type[T]) -> Completion[T]:
+        self.calls.append((system, prompt))
+        data = self.reply(system, prompt) if callable(self.reply) else self.reply
+        return Completion(
+            parsed=schema.model_validate(data), model=self.name, input_tokens=1000, output_tokens=200
+        )
 
 
-def fake_response(blocks: list[Any], model: str = "claude-opus-5-5", stop_reason: str = "end_turn") -> Any:
-    return SimpleNamespace(
-        model=model,
-        content=blocks,
-        stop_reason=stop_reason,
-        usage=SimpleNamespace(input_tokens=1000, output_tokens=200),
-    )
-
-
-class FakeClient:
-    """Stands in for anthropic.Anthropic: records requests, returns a canned response."""
-
-    def __init__(self, response: Any) -> None:
-        self.requests: list[dict[str, Any]] = []
-        self.response = response
-        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
-
-    def _create(self, **kwargs: Any) -> Any:
-        self.requests.append(kwargs)
-        return self.response
+def answer_reply(text: str, found: bool = True) -> dict[str, Any]:
+    return {"found": found, "answer": text}

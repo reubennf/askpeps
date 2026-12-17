@@ -22,12 +22,13 @@ class Settings(BaseSettings):
     chunk_words: int = 220
     chunk_overlap: int = 40
 
-    model: str = "claude-opus-5-5"
-    effort: str = "low"
+    # "gemini" (free tier API key) or "ollama" (local, no key). Empty model = provider default.
+    provider: str = "gemini"
+    model: str | None = None
+    thinking_level: str | None = None  # e.g. "low" for thinking models such as gemini-3.8-flash
     top_k: int = 6
-    max_tokens: int = 16000
     prices_file: Path = Path("prices.json")
-    budget_usd: float | None = 5.0
+    budget_usd: float | None = None
 
     @property
     def peps_dir(self) -> Path:

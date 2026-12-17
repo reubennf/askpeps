@@ -43,11 +43,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--modes", nargs="+", default=[m.value for m in Mode], choices=[m.value for m in Mode])
     p.add_argument("--out", type=Path, default=Path("evals/results"))
 
-    p = sub.add_parser("eval-answers", help="score answers with Claude as the judge (costs money)")
+    p = sub.add_parser("eval-answers", help="score answers with an LLM judge (free tier Gemini by default)")
     p.add_argument("--dataset", type=Path, default=Path("evals/questions.jsonl"))
     p.add_argument("--model", action="append", help="model(s) to compare; default from settings")
-    p.add_argument("--judge-model", default="claude-sonnet-5-5")
+    p.add_argument("--judge-provider", default="gemini", choices=["gemini", "ollama"])
+    p.add_argument("--judge-model", default="gemini-3.8-flash", help="ideally stronger than the graded model")
+    p.add_argument("--judge-thinking", default="low", help="thinking level for the judge (gemini only)")
     p.add_argument("--limit", type=int, help="only the first N questions")
+    p.add_argument("--mode", choices=[m.value for m in Mode], help="retrieval mode (default: best loaded)")
     p.add_argument("--out", type=Path, default=Path("evals/results"))
 
     args = parser.parse_args(argv)
@@ -102,21 +105,14 @@ def _search(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def _answerer(settings: Settings, retriever: Retriever, model: str | None = None) -> Answerer:
-    import anthropic
     from llmbudget import Budget, PriceTable
 
     from askpeps.generation import Answerer
+    from askpeps.llm import make_llm
 
     budget = Budget(PriceTable.from_json(settings.prices_file), limit=settings.budget_usd)
-    return Answerer(
-        anthropic.Anthropic(),
-        retriever,
-        model=model or settings.model,
-        effort=settings.effort,
-        top_k=settings.top_k,
-        max_tokens=settings.max_tokens,
-        budget=budget,
-    )
+    llm = make_llm(settings.provider, model or settings.model, settings.thinking_level)
+    return Answerer(llm, retriever, top_k=settings.top_k, budget=budget)
 
 
 def _ask(args: argparse.Namespace, settings: Settings) -> int:
@@ -127,25 +123,24 @@ def _ask(args: argparse.Namespace, settings: Settings) -> int:
     print(answer.text, "\n")
     for s in answer.sources:
         print(f"[{s.number}] PEP {s.pep}: {s.title} > {s.section}\n    {s.url}")
-    cost = f", ${answer.cost_usd:.4f}" if answer.cost_usd is not None else ""
+    cost = f", ${answer.cost_usd:.4f}" if answer.cost_usd else ""
     print(f"\n{answer.model}, {answer.input_tokens} in / {answer.output_tokens} out tokens{cost}")
     return 0
 
 
 def _serve(args: argparse.Namespace, settings: Settings) -> int:
-    import os
-
     import uvicorn
 
     from askpeps.api import create_app
     from askpeps.index import retriever_from_settings
+    from askpeps.llm import LLMError
 
     retriever = retriever_from_settings(settings)
     answerer = None
-    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
+    try:
         answerer = _answerer(settings, retriever)
-    else:
-        print("No Anthropic credentials found: /ask is disabled, /search still works.", file=sys.stderr)
+    except LLMError as exc:
+        print(f"{exc}. /ask is disabled, /search still works.", file=sys.stderr)
     try:
         uvicorn.run(create_app(retriever, answerer), host=args.host, port=args.port)
     finally:
@@ -181,23 +176,25 @@ def _eval_retrieval(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def _eval_answers(args: argparse.Namespace, settings: Settings) -> int:
-    import anthropic
-
-    from askpeps.evals import answer_table, claude_judge, evaluate_answers, load_dataset
+    from askpeps.evals import answer_table, evaluate_answers, llm_judge, load_dataset
     from askpeps.index import retriever_from_settings
+    from askpeps.llm import make_llm
 
     items = load_dataset(args.dataset)[: args.limit]
     reports = []
-    with retriever_from_settings(settings) as retriever:
+    with retriever_from_settings(settings, dense=args.mode != Mode.BM25.value) as retriever:
         for model in args.model or [settings.model]:
             answerer = _answerer(settings, retriever, model)
-            judge = claude_judge(anthropic.Anthropic(), args.judge_model, answerer.budget)
-            report = evaluate_answers(answerer, items, judge)
+            judge_llm = make_llm(args.judge_provider, args.judge_model, args.judge_thinking)
+            judge = llm_judge(judge_llm, answerer.budget)
+            report = evaluate_answers(answerer, items, judge, mode=args.mode)
             reports.append(report)
             args.out.mkdir(parents=True, exist_ok=True)
-            (args.out / f"answers-{model}.json").write_text(report.to_json() + "\n", encoding="utf-8")
+            (args.out / f"answers-{answerer.model.replace(':', '-')}.json").write_text(
+                report.to_json() + "\n", encoding="utf-8"
+            )
             if answerer.budget is not None:
-                print(answerer.budget.report(), file=sys.stderr)
+                print(answerer.budget.report(), file=sys.stderr)  # tokens per model, answer and judge
     table = answer_table(reports)
     (args.out / "answers.md").write_text(table + "\n", encoding="utf-8")
     print(table)

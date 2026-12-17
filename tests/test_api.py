@@ -4,7 +4,7 @@ from askpeps.api import create_app
 from askpeps.generation import Answerer
 from askpeps.index import open_retriever
 from askpeps.retrieval import Retriever
-from tests.conftest import FakeClient, fake_response, text_block
+from tests.conftest import FakeLLM, answer_reply
 
 
 def test_health_and_page(retriever: Retriever) -> None:
@@ -30,12 +30,14 @@ def test_ask_without_key_is_503(retriever: Retriever) -> None:
 
 
 def test_ask(retriever: Retriever) -> None:
-    fake = FakeClient(fake_response([text_block("It assigns.", [(0, "quote")])]))
+    fake = FakeLLM(answer_reply("It assigns [1]."))
     client = TestClient(create_app(retriever, Answerer(fake, retriever)))
     data = client.post("/ask", json={"question": "What is the walrus operator?"}).json()
-    assert data["answer"] == "It assigns. [1]"
+    assert data["answer"] == "It assigns [1]."
     assert data["sources"][0]["number"] == 1
     assert data["abstained"] is False
+    assert data["invalid_citations"] == 0
+    assert data["sources"][0]["excerpt"]
 
 
 def test_mode_needs_loaded_models(index_dir: object) -> None:
