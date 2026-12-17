@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import statistics
+import threading
 import time
 from collections.abc import Callable, Iterable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Literal
@@ -242,29 +244,59 @@ class AnswerReport:
 
 
 def evaluate_answers(
-    answerer: Answerer, items: Sequence[EvalItem], judge: Judge, mode: Mode | str | None = None
+    answerer: Answerer,
+    items: Sequence[EvalItem],
+    judge: Judge,
+    mode: Mode | str | None = None,
+    checkpoint: Path | None = None,
+    workers: int = 1,
 ) -> AnswerReport:
-    results: list[AnswerResult] = []
-    for item in items:
+    """Answer and grade every item.
+
+    With ``checkpoint``, each graded result is appended to that file as soon as it is done,
+    and items already in it are skipped. A run stopped by a free-tier daily limit can then
+    be resumed the next day without repeating (or paying again for) finished questions.
+    """
+    done: dict[str, AnswerResult] = {}
+    if checkpoint is not None and checkpoint.exists():
+        with checkpoint.open(encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    result = AnswerResult(**json.loads(line))
+                    done[result.id] = result
+    lock = threading.Lock()
+
+    def run(item: EvalItem) -> AnswerResult:
+        if item.id in done:
+            return done[item.id]
         answer = answerer.ask(item.question, mode=mode)
         grade = judge(item, answer) if item.answerable and not answer.abstained else None
-        results.append(
-            AnswerResult(
-                id=item.id,
-                kind=item.kind,
-                question=item.question,
-                answer=answer.text,
-                cited_peps=answer.cited_peps,
-                gold_peps=item.gold_peps,
-                abstained=answer.abstained,
-                correctness=grade.correctness if grade else ("no" if item.answerable else None),
-                faithful=grade.faithful if grade else None,
-                reason=grade.reason if grade else "",
-                invalid_citations=answer.invalid_citations,
-                tokens=answer.input_tokens + answer.output_tokens,
-                latency_ms=answer.retrieval_ms + answer.generation_ms,
-            )
+        result = AnswerResult(
+            id=item.id,
+            kind=item.kind,
+            question=item.question,
+            answer=answer.text,
+            cited_peps=answer.cited_peps,
+            gold_peps=item.gold_peps,
+            abstained=answer.abstained,
+            correctness=grade.correctness if grade else ("no" if item.answerable else None),
+            faithful=grade.faithful if grade else None,
+            reason=grade.reason if grade else "",
+            invalid_citations=answer.invalid_citations,
+            tokens=answer.input_tokens + answer.output_tokens,
+            latency_ms=answer.retrieval_ms + answer.generation_ms,
         )
+        if checkpoint is not None:
+            with lock:
+                checkpoint.parent.mkdir(parents=True, exist_ok=True)
+                with checkpoint.open("a", encoding="utf-8") as f:
+                    f.write(json.dumps(asdict(result)) + "\n")
+        return result
+
+    # Model calls are slow and wait on the network, so a few threads speed up a run a lot.
+    # Keep it small: free tiers also limit requests per minute.
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        results = list(pool.map(run, items))
     return summarize_answers(answerer.model, results)
 
 

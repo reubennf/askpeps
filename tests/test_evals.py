@@ -122,3 +122,19 @@ def test_llm_judge_builds_request(retriever: Retriever) -> None:
     assert "[1] PEP " in prompt
     assert budget.summary()["judge-model"].calls == 1
     assert llm_judge(judge_llm)(ITEMS[0], answer).faithful
+
+
+def test_checkpoint_resumes_without_repeating_work(retriever: Retriever, tmp_path: Path) -> None:
+    def judge(item: EvalItem, answer: Answer) -> Grade:
+        return Grade(correctness="yes", faithful=True, reason="ok")
+
+    checkpoint = tmp_path / "partial.jsonl"
+    first = FakeLLM(scripted)
+    evaluate_answers(Answerer(first, retriever), ITEMS[:2], judge, checkpoint=checkpoint)
+    assert len(checkpoint.read_text().splitlines()) == 2
+
+    second = FakeLLM(scripted)
+    report = evaluate_answers(Answerer(second, retriever), ITEMS, judge, checkpoint=checkpoint, workers=3)
+    assert len(second.calls) == 1  # only the question that was not done yet
+    assert report.questions == 3
+    assert [r.id for r in report.results] == ["k1", "p1", "u1"]

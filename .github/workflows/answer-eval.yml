@@ -11,7 +11,7 @@ on:
         default: "gemini-3.5-flash-lite"
       judge:
         description: "Judge model"
-        default: "gemini-3.8-flash"
+        default: "gemma-4-31b-it"
       limit:
         description: "Only the first N questions (empty for all)"
         default: ""

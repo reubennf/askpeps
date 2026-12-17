@@ -1,0 +1,1337 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "questions": 71,
+  "correct": 0.7049180327868853,
+  "correct_or_partial": 0.9180327868852459,
+  "faithful": 0.9655172413793104,
+  "cites_gold_pep": 0.9310344827586207,
+  "false_abstention": 0.04918032786885246,
+  "correct_abstention": 1.0,
+  "invalid_citations": 0,
+  "tokens_per_query": 1572.0140845070423,
+  "latency_ms_p50": 1233.489460999408,
+  "latency_ms_p95": 6734.387165999578,
+  "results": [
+    {
+      "id": "k01",
+      "kind": "keyword",
+      "question": "What maximum line length does the Python style guide recommend?",
+      "answer": "According to PEP 8 (Style Guide for Python Code, which is active), all lines should be limited to a maximum of 79 characters [1]. For flowing long blocks of text with fewer structural restrictions like docstrings or comments, the line length should be limited to 72 characters [1]. Code maintained exclusively by a team that agrees on it may increase the line length limit up to 99 characters, provided comments and docstrings are still wrapped at 72 [1]. PEP 3099 (which is Final) also notes that the recommended maximum line width remains 80 characters for both C and Python code [2].",
+      "cited_peps": [
+        8,
+        3099
+      ],
+      "gold_peps": [
+        8
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer accurately reflects all the key facts in the reference answer and is fully supported by the retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 2188,
+      "latency_ms": 5896.261245999995
+    },
+    {
+      "id": "k02",
+      "kind": "keyword",
+      "question": "What does the := operator do?",
+      "answer": "According to PEP 572 (status: Final), the:= operator allows assignment to be used inside a larger expression, grouping more tightly than a comma but less tightly than all other operators [1][2].",
+      "cited_peps": [
+        572
+      ],
+      "gold_peps": [
+        572
+      ],
+      "abstained": false,
+      "correctness": "partial",
+      "faithful": true,
+      "reason": "The system answer correctly identifies that the := operator allows assignment within an expression, but it fails to mention that it returns the assigned value, which is a key part of the reference answer.",
+      "invalid_citations": 0,
+      "tokens": 1309,
+      "latency_ms": 4140.150210000229
+    },
+    {
+      "id": "k03",
+      "kind": "keyword",
+      "question": "How does a guard work in a case clause of a match statement?",
+      "answer": "In Python, as described in PEP 622 (status: Superseded), each top-level pattern in a match statement can be followed by a guard of the form 'if expression' [1][2]. A case clause succeeds only if the pattern matches and the guard evaluates to a true value [1]. If evaluating a guard raises an exception, the exception is propagated onwards rather than failing the case clause [1]. Names that appear in a pattern are bound before the guard succeeds [1]. Guards are not allowed for nested patterns [1]. Capture patterns are assigned after a case matches but before the guard clause is evaluated [3]. Note that PEP 622 is Superseded [1].",
+      "cited_peps": [
+        622,
+        845
+      ],
+      "gold_peps": [
+        634,
+        636
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies that a guard is an 'if' condition that must be true for a case clause to succeed, matching the reference answer, and all details are supported by the provided passages.",
+      "invalid_citations": 0,
+      "tokens": 1607,
+      "latency_ms": 3029.693827999836
+    },
+    {
+      "id": "k04",
+      "kind": "keyword",
+      "question": "What is the syntax for positional-only parameters?",
+      "answer": "According to PEP 457 (which has a status of Final), the syntax for positional-only parameters uses a forward slash (/) in the function definition [1][2]. All parameters before the / are positional-only [1]. The function definition syntax is: def name(positional_only_parameters, /, positional_or_keyword_parameters, *, keyword_only_parameters) [1].",
+      "cited_peps": [
+        457
+      ],
+      "gold_peps": [
+        570
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer accurately describes the syntax for positional-only parameters using a forward slash and matches the reference answer, with all claims supported by the retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 1444,
+      "latency_ms": 3892.2447660002035
+    },
+    {
+      "id": "k05",
+      "kind": "keyword",
+      "question": "What do the str methods removeprefix and removesuffix do?",
+      "answer": "According to PEP 616 (status: Final), the string methods removeprefix() and removesuffix() remove a prefix or suffix, respectively, from a string if it is present [1]. The removeprefix() method removes at most one copy of an unbroken substring from the beginning of a string [2][3]. Similarly, removesuffix() removes at most one copy of an unbroken substring from the end of a string [2][3].",
+      "cited_peps": [
+        616
+      ],
+      "gold_peps": [
+        616
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly describes the functionality of removeprefix and removesuffix as specified in the reference answer and the retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 1808,
+      "latency_ms": 3275.6872210002257
+    },
+    {
+      "id": "k06",
+      "kind": "keyword",
+      "question": "What happens with zip(strict=True) when the iterables have different lengths?",
+      "answer": "According to PEP 618 (status: Final), when the built-in zip is called with the keyword-only argument strict=True, the resulting iterator will raise a ValueError if the arguments are exhausted at differing lengths [1].",
+      "cited_peps": [
+        618
+      ],
+      "gold_peps": [
+        618
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer accurately reflects the reference answer and is directly supported by the first retrieved passage.",
+      "invalid_citations": 0,
+      "tokens": 1932,
+      "latency_ms": 3959.060867000062
+    },
+    {
+      "id": "k07",
+      "kind": "keyword",
+      "question": "What does the | operator do for dicts?",
+      "answer": "According to PEP 584 (status: Final), the | operator is used as a merge operator to merge two existing dicts into a third, new dict [1][2].",
+      "cited_peps": [
+        584
+      ],
+      "gold_peps": [
+        584
+      ],
+      "abstained": false,
+      "correctness": "partial",
+      "faithful": true,
+      "reason": "The system answer correctly identifies the | operator as a merge operator that creates a new dict, but it misses the detail about duplicate keys and the |= operator mentioned in the reference answer.",
+      "invalid_citations": 0,
+      "tokens": 1354,
+      "latency_ms": 7271.6676120003285
+    },
+    {
+      "id": "k08",
+      "kind": "keyword",
+      "question": "What is an ExceptionGroup and what does except* do?",
+      "answer": "According to PEP 654 (status: Final), an ExceptionGroup is a new standard exception type that represents a group of unrelated exceptions being propagated together [1]. Because exception groups can be nested, they represent a tree of exceptions where leaves are plain exceptions and internal nodes represent groups of exceptions [2]. PEP 654 also introduces the new syntax except* for handling ExceptionGroups [1].",
+      "cited_peps": [
+        654
+      ],
+      "gold_peps": [
+        654
+      ],
+      "abstained": false,
+      "correctness": "partial",
+      "faithful": true,
+      "reason": "The system answer correctly defines ExceptionGroup but fails to explain what the except* syntax actually does, which was part of the question and the reference answer.",
+      "invalid_citations": 0,
+      "tokens": 1331,
+      "latency_ms": 5263.334239000869
+    },
+    {
+      "id": "k09",
+      "kind": "keyword",
+      "question": "How do you add a note to an exception?",
+      "answer": "You can add a note to an exception by calling the `.add_note(note)` method on a `BaseException` instance, where `note` is a string [1]. For example, `err.add_note(\"my note\")` appends the note to the exception's `__notes__` list [1][2].",
+      "cited_peps": [
+        678
+      ],
+      "gold_peps": [
+        678
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies the method to add a note, mentions the `__notes__` list, and matches the reference answer's key facts.",
+      "invalid_citations": 0,
+      "tokens": 1432,
+      "latency_ms": 1260.3940580002018
+    },
+    {
+      "id": "k10",
+      "kind": "keyword",
+      "question": "What does the typing.override decorator do?",
+      "answer": "According to PEP 698 (status: Final), the @override decorator is added to the Python type system to allow type checkers to flag bugs when base class methods inherited by derived classes change [1]. When type checkers encounter a method decorated with @typing.override, they treat it as a type error unless it overrides a compatible method or attribute in an ancestor class [2]. At runtime, @typing.override also makes a best-effort attempt to add a __override__ attribute with a value of True to its argument [3].",
+      "cited_peps": [
+        698
+      ],
+      "gold_peps": [
+        698
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies that the decorator is used by type checkers to report errors when a method does not override a base class method, matching the reference answer.",
+      "invalid_citations": 0,
+      "tokens": 1005,
+      "latency_ms": 1029.4028419993992
+    },
+    {
+      "id": "k11",
+      "kind": "keyword",
+      "question": "What is TypeIs used for in typing?",
+      "answer": "According to PEP 742 (status: Final), TypeIs is a special form in the typing module used to annotate functions that can narrow the type of a value [1][2][3]. It allows user-defined functions to perform checks so that type checkers can narrow the type of a variable in both the if and else branches of a conditional, similarly to the builtin isinstance [1][3].",
+      "cited_peps": [
+        742
+      ],
+      "gold_peps": [
+        742
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer accurately reflects the key facts from the reference answer and is fully supported by the provided passages.",
+      "invalid_citations": 0,
+      "tokens": 1345,
+      "latency_ms": 3269.1533979996166
+    },
+    {
+      "id": "k12",
+      "kind": "keyword",
+      "question": "What are template strings (t-strings)?",
+      "answer": "In PEP 750 (status: Final), template strings (t-strings) are introduced as a generalization of f-strings using a t prefix instead of f [1]. Instead of evaluating to a string, t-strings evaluate to a new Template type, giving developers access to the string and its interpolated values before they are combined [1].\n\n```python\nfrom string.templatelib import Template\ntemplate = t\"This is a template string.\"\n```",
+      "cited_peps": [
+        750
+      ],
+      "gold_peps": [
+        750
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies that t-strings use a 't' prefix, evaluate to a Template type, and allow access to the string and interpolated values before combination, all of which are supported by the retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 1061,
+      "latency_ms": 1186.961603000782
+    },
+    {
+      "id": "k13",
+      "kind": "keyword",
+      "question": "What is a per-interpreter GIL?",
+      "answer": "According to PEP 684 (status: Final), a per-interpreter GIL is proposed to address multi-core parallelism by allowing parallelism between interpreters in the same process [1][2]. It requires moving all GIL-protected global state to each interpreter before the GIL can move, though it places substantial restrictions on sharing Python data between interpreters [3][2].",
+      "cited_peps": [
+        684,
+        703
+      ],
+      "gold_peps": [
+        684
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly explains that a per-interpreter GIL allows parallelism between interpreters in the same process, which matches the reference answer and is supported by the passages.",
+      "invalid_citations": 0,
+      "tokens": 964,
+      "latency_ms": 2182.2620489992914
+    },
+    {
+      "id": "k14",
+      "kind": "keyword",
+      "question": "How can the global interpreter lock be made optional in CPython?",
+      "answer": "According to PEP 703 (status: Final), the global interpreter lock can be made optional in CPython by adding a build configuration flag (--disable-gil) to the configure script, which builds CPython with support for running without the global interpreter lock [1][2].",
+      "cited_peps": [
+        703
+      ],
+      "gold_peps": [
+        703
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies the --disable-gil build configuration flag as the method to make the GIL optional, which matches the reference answer and is supported by the retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 998,
+      "latency_ms": 2158.9967709996927
+    },
+    {
+      "id": "k15",
+      "kind": "keyword",
+      "question": "What does the secrets module provide?",
+      "answer": "In PEP 506 (status: Final), the secrets module provides a set of ready-to-use functions for common activities with security implications, such as generating passwords and session tokens [1][2]. It includes functions for generating tokens in bytes (secrets.token_bytes), hexadecimal text (secrets.token_hex), and URL-safe base-64 text (secrets.token_urlsafe) [3]. It also offers a limited interface to the system CSPRNG containing secrets.choice, secrets.randbits, and secrets.randbelow, as well as a function for comparing text or bytes digests securely against timing attacks (secrets.compare_digest) [3].",
+      "cited_peps": [
+        506
+      ],
+      "gold_peps": [
+        506
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer covers all key facts from the reference answer and is fully supported by the retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 1374,
+      "latency_ms": 5048.703956999816
+    },
+    {
+      "id": "k16",
+      "kind": "keyword",
+      "question": "What methods does the dataclass decorator generate?",
+      "answer": "The @dataclass decorator in PEP 557 (status: Final) adds generated method definitions to a class to support instance initialization, a repr, comparison methods, and optionally other methods [1]. Specifically, if their respective parameters are true (which is the default), it generates an __init__ method, a __repr__ method, and an __eq__ method [2]. If any of the added methods already exist on the class, a TypeError will be raised (though the repr and eq parameters are ignored if the class already defines __repr__ or __eq__) [3][2]. Additionally, PEP 813 (status: Draft) notes that when the dataclass decorator generates a __repr__() method, it also generates a __pprint__() method [4].",
+      "cited_peps": [
+        557,
+        813
+      ],
+      "gold_peps": [
+        557
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer identifies the default generated methods (__init__, __repr__, and __eq__) and mentions optional methods, matching the reference answer.",
+      "invalid_citations": 0,
+      "tokens": 1971,
+      "latency_ms": 3736.3693269999203
+    },
+    {
+      "id": "k17",
+      "kind": "keyword",
+      "question": "How do f-strings work?",
+      "answer": "According to PEP 498, f-strings are string literals prefixed by 'f' or 'F' in source code, and they can be combined with 'r' or 'R' to produce raw f-strings [1]. When tokenizing source files, they follow the same rules as normal, raw, binary, and triple-quoted strings, meaning they must end with the same quote character they started with [1]. According to PEP 701, any valid Python expression can be placed inside an f-string expression, with anything after a top-level ':' character identified as a format specification [2].",
+      "cited_peps": [
+        498,
+        701
+      ],
+      "gold_peps": [
+        498
+      ],
+      "abstained": false,
+      "correctness": "partial",
+      "faithful": true,
+      "reason": "The system answer correctly identifies the prefix and the use of expressions, but it does not explicitly state that these expressions are evaluated at runtime, which is a key part of the reference answer.",
+      "invalid_citations": 0,
+      "tokens": 1578,
+      "latency_ms": 5513.908193000134
+    },
+    {
+      "id": "k18",
+      "kind": "keyword",
+      "question": "What does from __future__ import annotations do?",
+      "answer": "According to PEP 563 (status: Superseded), from __future__ import annotations changes all annotations to strings [1][2]. According to PEP 749 (status: Final), it converts annotations into strings [3].",
+      "cited_peps": [
+        749,
+        563
+      ],
+      "gold_peps": [
+        563
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies that 'from __future__ import annotations' converts annotations to strings, which matches the reference answer and is supported by the provided passages.",
+      "invalid_citations": 0,
+      "tokens": 1572,
+      "latency_ms": 936.2547230002747
+    },
+    {
+      "id": "k19",
+      "kind": "keyword",
+      "question": "What is the @ operator used for?",
+      "answer": "In Python (finalized in PEP 465), the @ operator is used as a dedicated infix operator for matrix multiplication [1]. Additionally, PEP 835 (which is currently a Draft) proposes using the @ operator as shorthand syntax for Annotated type metadata [2][3].",
+      "cited_peps": [
+        465,
+        835
+      ],
+      "gold_peps": [
+        465
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer includes the reference answer's key fact (matrix multiplication) and adds additional information from the retrieved passages regarding PEP 835.",
+      "invalid_citations": 0,
+      "tokens": 1541,
+      "latency_ms": 732.621757000743
+    },
+    {
+      "id": "k20",
+      "kind": "keyword",
+      "question": "What are underscores in numeric literals for?",
+      "answer": "According to PEP 515 (status: Final), underscores can be used as visual separators for digit grouping purposes in integral, floating-point, and complex number literals to aid readability [1][2]. The underscores have no semantic meaning, and literals are parsed as if the underscores were absent [1].",
+      "cited_peps": [
+        515
+      ],
+      "gold_peps": [
+        515
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies that underscores are used for digit grouping to aid readability and that they have no semantic meaning, matching the reference answer and the retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 925,
+      "latency_ms": 1189.8559960000057
+    },
+    {
+      "id": "k21",
+      "kind": "keyword",
+      "question": "What is typing.Protocol for?",
+      "answer": "According to PEP 544 (status: Final), protocols are defined by including the special new class typing.Protocol in the base classes list to support structural subtyping (static duck typing) [1]. Protocols are used to describe duck typing contracts and can be used in every context where normal types can [2][1].",
+      "cited_peps": [
+        544
+      ],
+      "gold_peps": [
+        544
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies that typing.Protocol is for structural subtyping (static duck typing) and provides supporting details from the retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 1479,
+      "latency_ms": 4243.737321000481
+    },
+    {
+      "id": "k22",
+      "kind": "keyword",
+      "question": "What is TypedDict?",
+      "answer": "According to PEP 589, a TypedDict type represents dictionary objects with a specific set of string keys and specific value types for each valid key [1]. Each string key can be either required or non-required [1]. At runtime, the runtime type of a TypedDict object will always be just dict and methods are not allowed [2]. PEP 705 notes that TypedDict is a mutable type [3].",
+      "cited_peps": [
+        589,
+        705
+      ],
+      "gold_peps": [
+        589
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies the key facts from the reference answer and all information is supported by the provided passages.",
+      "invalid_citations": 0,
+      "tokens": 1429,
+      "latency_ms": 1096.6662529999667
+    },
+    {
+      "id": "k23",
+      "kind": "keyword",
+      "question": "What does the Literal type mean in type hints?",
+      "answer": "As proposed in PEP 586 (status: Final), literal types indicate that a variable or expression has a specific and concrete value [1][2]. For instance, a variable defined with type Literal[2] must be exactly equal to 3 and no other value [1]. A type like Literal[2] is treated as a subtype of its parent type (int in this case) and inherits all methods from it [1].",
+      "cited_peps": [
+        586
+      ],
+      "gold_peps": [
+        586
+      ],
+      "abstained": false,
+      "correctness": "no",
+      "faithful": false,
+      "reason": "The system answer contains a blatant contradiction, stating that a variable with type Literal[2] must be equal to 3, which is neither correct nor supported by the retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 1741,
+      "latency_ms": 1716.1212569999407
+    },
+    {
+      "id": "k24",
+      "kind": "keyword",
+      "question": "What is the Self type in typing?",
+      "answer": "According to PEP 673 (status: Final), Self is used to spell the type of \"self\" in classes [1]. Because Self is not subscriptable, it is implemented similarly to typing.NoReturn [1]. When used in a method signature, Self is treated as if it were a TypeVar bound to the class [2].",
+      "cited_peps": [
+        673
+      ],
+      "gold_peps": [
+        673
+      ],
+      "abstained": false,
+      "correctness": "partial",
+      "faithful": true,
+      "reason": "The system answer describes what Self is and how it's implemented, but it doesn't explicitly state the key fact from the reference answer: that it annotates methods returning an instance of their own class, including subclasses.",
+      "invalid_citations": 0,
+      "tokens": 1333,
+      "latency_ms": 1055.9060180003144
+    },
+    {
+      "id": "k25",
+      "kind": "keyword",
+      "question": "What is the new type parameter syntax for generic classes and functions?",
+      "answer": "According to PEP 695, the new syntax adds support for a comma-delimited list of type parameters in square brackets after the name of the class, function, or type alias [1]. For example, a generic class or function can be declared like this: class ChildClass[T, *Ts, **P]:... and def func[T](a: T, b: T) -> T:... [1][2].",
+      "cited_peps": [
+        695
+      ],
+      "gold_peps": [
+        695
+      ],
+      "abstained": false,
+      "correctness": "partial",
+      "faithful": true,
+      "reason": "The system answer describes the square bracket syntax for classes and functions but fails to mention the 'type' statement for aliases, which is a key part of the reference answer.",
+      "invalid_citations": 0,
+      "tokens": 1446,
+      "latency_ms": 1196.568188999663
+    },
+    {
+      "id": "k26",
+      "kind": "keyword",
+      "question": "What is inline script metadata?",
+      "answer": "Inline script metadata, specified in PEP 723 (status: Final), is a metadata format embedded directly within single-file Python scripts to assist launchers, IDEs, and other external tools [1][2]. It is designed with a layout similar to pyproject.toml and may include top-level fields like dependencies and requires-python, as well as a [tool] table [2][3].",
+      "cited_peps": [
+        723
+      ],
+      "gold_peps": [
+        723
+      ],
+      "abstained": false,
+      "correctness": "partial",
+      "faithful": true,
+      "reason": "The system answer describes the purpose and contents of inline script metadata but fails to mention that it is a comment block starting with # /// script, which is a key detail in the reference answer.",
+      "invalid_citations": 0,
+      "tokens": 996,
+      "latency_ms": 2614.3457829994077
+    },
+    {
+      "id": "k27",
+      "kind": "keyword",
+      "question": "What are dependency groups in pyproject.toml?",
+      "answer": "According to PEP 735 (status: Final), dependency groups are a mechanism for storing package requirements in pyproject.toml files so that they are not included in any built distribution of the project [1]. They provide a way to create named groups of dependencies similar to requirements.txt files that tools, IDEs, and launchers can find and identify by name [1].",
+      "cited_peps": [
+        735
+      ],
+      "gold_peps": [
+        735
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies dependency groups as named groups of requirements in pyproject.toml not included in built distributions, matching the reference answer and the retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 1182,
+      "latency_ms": 894.8160790005204
+    },
+    {
+      "id": "k28",
+      "kind": "keyword",
+      "question": "What does the [build-system] table in pyproject.toml specify?",
+      "answer": "According to PEP 518 (status: Final), the [build-system] table is used to store build-related data, and initially contains the mandatory requires key which lists PEP 508 dependencies needed to execute the build system [1].",
+      "cited_peps": [
+        518
+      ],
+      "gold_peps": [
+        518
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies the purpose of the [build-system] table and the role of the 'requires' key, which matches the reference answer and is supported by passage [1].",
+      "invalid_citations": 0,
+      "tokens": 1393,
+      "latency_ms": 1064.409243999762
+    },
+    {
+      "id": "k29",
+      "kind": "keyword",
+      "question": "What does the EXTERNALLY-MANAGED marker file do?",
+      "answer": "According to PEP 668 (status: Final), the presence of the EXTERNALLY-MANAGED marker file indicates that non-virtual-environment package installations are managed by some means external to Python, such as a distribution's package manager [1]. It marks the entire Python installation as externally managed, rather than a particular location on sys.path, to prevent breaking the environment with incompatible system-wide or user-account installations [1][2].",
+      "cited_peps": [
+        668
+      ],
+      "gold_peps": [
+        668
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies that the marker file indicates external management of the installation and explains the purpose of this marking, aligning with both the reference answer and the provided passages.",
+      "invalid_citations": 0,
+      "tokens": 1815,
+      "latency_ms": 1176.4630580000812
+    },
+    {
+      "id": "k30",
+      "kind": "keyword",
+      "question": "Why is os.scandir faster than os.listdir with os.stat?",
+      "answer": "According to PEP 471 (status: Final), underlying system calls like FindFirstFile and FindNextFile on Windows and readdir on POSIX already indicate whether files are directories, avoiding the need for further system calls [1]. Additionally, Windows system calls already return all stat_result object information, such as file size and modification time, eliminating extra stat calls [1]. By avoiding calls to os.stat() in most cases, os.scandir() avoids extra overhead [2].",
+      "cited_peps": [
+        471
+      ],
+      "gold_peps": [
+        471
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly explains that os.scandir avoids extra system calls (like os.stat) by using information already provided by the OS during directory iteration, which aligns with the reference answer.",
+      "invalid_citations": 0,
+      "tokens": 1483,
+      "latency_ms": 1124.426470999424
+    },
+    {
+      "id": "k31",
+      "kind": "keyword",
+      "question": "What are context variables in the contextvars module?",
+      "answer": "According to PEP 567 (status: Final), context variables are declared and accessed using the ContextVar class from the contextvars standard library module [1][2][3]. They provide a mechanism similar to thread-local storage, but also allow correctly keeping track of values per asynchronous task [4].",
+      "cited_peps": [
+        567
+      ],
+      "gold_peps": [
+        567
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer accurately summarizes the key facts from the reference answer and is fully supported by the retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 1348,
+      "latency_ms": 1292.069437000464
+    },
+    {
+      "id": "k32",
+      "kind": "keyword",
+      "question": "What do async def and await do?",
+      "answer": "According to PEP 492 (status: Final), using async def defines a coroutine [1]. Within an async def function, the await expression is used to suspend execution until the awaitable object is done [1][2].",
+      "cited_peps": [
+        492
+      ],
+      "gold_peps": [
+        492
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies that 'async def' defines a coroutine and 'await' suspends execution until an awaitable completes, matching the reference answer and the provided passages.",
+      "invalid_citations": 0,
+      "tokens": 1147,
+      "latency_ms": 1225.1403359996402
+    },
+    {
+      "id": "k33",
+      "kind": "keyword",
+      "question": "What does yield from do in a generator?",
+      "answer": "According to PEP 380 (status: Final), the yield from <expr> expression allows the body of a generator to delegate to a subgenerator or iterable [1]. The iterator is run to exhaustion, and any values it yields are passed directly to the caller [1]. Values sent to the delegating generator using send() are passed directly to the iterator [1]. Furthermore, when the iterator is another generator, the subgenerator can execute a return statement with a value, which then becomes the value of the yield from expression [1]. Additionally, PEP 828 (status: Accepted) supports yield from in asynchronous generators [2][3].",
+      "cited_peps": [
+        380,
+        828
+      ],
+      "gold_peps": [
+        380
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies that yield from delegates to a subgenerator, passes values and send() calls, and returns the subgenerator's result, all of which are supported by the retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 1537,
+      "latency_ms": 1416.8696369997633
+    },
+    {
+      "id": "k34",
+      "kind": "keyword",
+      "question": "What happens when StopIteration is raised inside a generator?",
+      "answer": "According to PEP 479 (status: Final), when StopIteration is raised inside a generator, it is replaced with a RuntimeError when the exception is about to bubble out of the generator's stack frame [1][2]. This replacement happens after any except or finally blocks have been exited [2]. The StopIteration raised by returning normally from the frame is not affected [2].",
+      "cited_peps": [
+        479
+      ],
+      "gold_peps": [
+        479
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies that StopIteration is replaced with RuntimeError and provides additional accurate details from the provided passages.",
+      "invalid_citations": 0,
+      "tokens": 1557,
+      "latency_ms": 1001.3894019994041
+    },
+    {
+      "id": "k35",
+      "kind": "keyword",
+      "question": "What does the zoneinfo module provide?",
+      "answer": "According to PEP 615, which has a status of Final, the zoneinfo module provides a concrete time zone implementation supporting the IANA time zone database [1]. By default, it uses the system's time zone data if available, or falls back to the first-party tzdata package deployed on PyPI if no system data is available [1].",
+      "cited_peps": [
+        615
+      ],
+      "gold_peps": [
+        615
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies that the zoneinfo module provides support for the IANA time zone database, which aligns with the reference answer and is fully supported by the retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 1641,
+      "latency_ms": 835.8796800002892
+    },
+    {
+      "id": "p01",
+      "kind": "paraphrase",
+      "question": "How can I assign a value to a variable in the middle of a while loop condition?",
+      "answer": "According to PEP 572 (status: Final), assignment expressions can be used in the header of a while statement to capture condition values, such as reading socket data until an empty string is returned [1]. Example: while data:= sock.recv(8192): print(\"Received data:\", data) [1].",
+      "cited_peps": [
+        572
+      ],
+      "gold_peps": [
+        572
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies the use of assignment expressions as described in the reference answer and supports its claim with the provided passage.",
+      "invalid_citations": 0,
+      "tokens": 1911,
+      "latency_ms": 1075.0357870001608
+    },
+    {
+      "id": "p02",
+      "kind": "paraphrase",
+      "question": "How do I force callers of my function to pass some arguments without naming them?",
+      "answer": "According to PEP 570 (Python Positional-Only Parameters, status: Final), positional-only parameters empower library authors by preventing callers from passing arguments as keywords, which would otherwise force the author to maintain the parameter name forever [1]. In PEP 484 (Type Hints, status: Final), arguments with names beginning with double underscores (and not ending with them) are also assumed to be positional-only [2].",
+      "cited_peps": [
+        570,
+        484
+      ],
+      "gold_peps": [
+        570
+      ],
+      "abstained": false,
+      "correctness": "partial",
+      "faithful": true,
+      "reason": "The system answer identifies that positional-only parameters prevent keyword arguments but fails to mention the specific syntax (putting a '/' in the parameter list) described in the reference answer.",
+      "invalid_citations": 0,
+      "tokens": 1703,
+      "latency_ms": 1711.7646239994428
+    },
+    {
+      "id": "p03",
+      "kind": "paraphrase",
+      "question": "How do I cut a known beginning off a string, without lstrip removing extra characters?",
+      "answer": "You can use the removeprefix() method, which was introduced in PEP 616 (status: Final) [1]. Unlike lstrip(), which interprets its argument as a set of characters to be repeatedly removed, removeprefix() treats its argument as an unbroken substring and removes at most one copy [1][2]. For example: s.removeprefix('prefix') [1][3].",
+      "cited_peps": [
+        616
+      ],
+      "gold_peps": [
+        616
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies str.removeprefix() and explains why it differs from lstrip(), with all information supported by the provided passages.",
+      "invalid_citations": 0,
+      "tokens": 1812,
+      "latency_ms": 7698.102149999613
+    },
+    {
+      "id": "p04",
+      "kind": "paraphrase",
+      "question": "How can I merge two dictionaries into a new one with a single operator?",
+      "answer": "According to PEP 584 (status: Final), you can merge two existing dictionaries into a new one by using the | merge operator [1].",
+      "cited_peps": [
+        584
+      ],
+      "gold_peps": [
+        584
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies the | operator for merging dictionaries as specified in both the reference answer and the retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 1862,
+      "latency_ms": 1204.4764400006898
+    },
+    {
+      "id": "p05",
+      "kind": "paraphrase",
+      "question": "How do I deal with several unrelated errors raised at the same time, for example by concurrent tasks?",
+      "answer": "According to PEP 654 (status: Final), the interpreter propagates at most one exception at a time, but multiple unrelated exceptions can be propagated together using exception groups [1]. Concurrency libraries can report a collection of errors this way, and PEP 654 provides the except* syntax to handle them [1].",
+      "cited_peps": [
+        654
+      ],
+      "gold_peps": [
+        654
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies that unrelated exceptions can be propagated using exception groups and handled with the except* syntax, which matches the reference answer and is supported by the provided text.",
+      "invalid_citations": 0,
+      "tokens": 1884,
+      "latency_ms": 6734.387165999578
+    },
+    {
+      "id": "p06",
+      "kind": "paraphrase",
+      "question": "Why do my tracebacks now underline the exact part of a line that failed?",
+      "answer": "According to PEP 657 (which is Final), tracebacks now underline the exact part of a line that failed because the interpreter uses a mapping of bytecode to column offsets in addition to line numbers [1]. This fine-grained error location improves debugging feedback by pinpointing which specific operation or sub-expression caused the error [2][3][1].",
+      "cited_peps": [
+        657
+      ],
+      "gold_peps": [
+        657
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies the key fact from the reference answer and is fully supported by the retrieved passages, specifically PEP 657.",
+      "invalid_citations": 0,
+      "tokens": 1973,
+      "latency_ms": 1107.7544120007587
+    },
+    {
+      "id": "p07",
+      "kind": "paraphrase",
+      "question": "Why did Python 3.11 get faster by adapting to the types it sees while running?",
+      "answer": "The Python 3.11 release introduced quickening and specialization as part of the faster CPython project, which substantially improves performance [1]. Specialization replaces slow bytecode instructions with faster variants [1]. PEP 659 explains that to get speed-ups rapidly without noticeable warmup times, the virtual machine speculates that specialization is justified even after a few executions of a function, continually and cheaply optimizing and de-optimizing [2].",
+      "cited_peps": [
+        703,
+        659
+      ],
+      "gold_peps": [
+        659
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies that Python 3.11 got faster by replacing slow bytecode instructions with faster variants (specialization/quickening), which aligns with the reference answer and is supported by the passages.",
+      "invalid_citations": 0,
+      "tokens": 1452,
+      "latency_ms": 1233.7558230001378
+    },
+    {
+      "id": "p08",
+      "kind": "paraphrase",
+      "question": "How can a single-file script declare the third-party packages it needs so a tool can run it?",
+      "answer": "According to PEP 722 (status: Rejected), a script can declare its third-party dependencies by embedding a dependency block directly within the script itself, designed to appear as comments to the Python parser [1][2].",
+      "cited_peps": [
+        722
+      ],
+      "gold_peps": [
+        723
+      ],
+      "abstained": false,
+      "correctness": "no",
+      "faithful": true,
+      "reason": "The system answer describes the rejected PEP 722 instead of the final PEP 723 mentioned in the reference answer and the retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 1692,
+      "latency_ms": 39808.404194000104
+    },
+    {
+      "id": "p09",
+      "kind": "paraphrase",
+      "question": "Why does pip refuse to install packages into the system Python on recent Linux distributions?",
+      "answer": "According to PEP 668 (status: Final), running pip install can unintentionally break distribution package-management tools written in Python, such as Fedora's dnf command [1]. Furthermore, attempting to recover or upgrade packages using pip can result in the removal of packages shipped by the system's package manager, potentially leaving the system in an inconsistent state [1]. To address these issues, recommendations include shipping a marker file in the stdlib directory to prevent pip install by default and placing distro-shipped packages outside the default sysconfig scheme [2].",
+      "cited_peps": [
+        668
+      ],
+      "gold_peps": [
+        668
+      ],
+      "abstained": false,
+      "correctness": "partial",
+      "faithful": true,
+      "reason": "The system answer explains the 'why' (the risks) and the mechanism (the marker file), but fails to explicitly state that the distribution marks its Python as 'externally managed' or to suggest using a virtual environment as the solution, both of which are in the reference answer.",
+      "invalid_citations": 0,
+      "tokens": 1832,
+      "latency_ms": 1124.7181220005587
+    },
+    {
+      "id": "p10",
+      "kind": "paraphrase",
+      "question": "How should I generate random tokens for password reset links?",
+      "answer": "You should use the secrets module, which is proposed in PEP 506 (status: Final) as the go-to module for things that should remain secret like passwords and tokens [1]. Specifically, the secrets module provides functions to generate tokens suitable for password recovery in various formats, such as bytes (secrets.token_bytes), hexadecimal text (secrets.token_hex), or URL-safe base-64 text (secrets.token_urlsafe) [2].",
+      "cited_peps": [
+        506
+      ],
+      "gold_peps": [
+        506
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies the secrets module and specifically mentions secrets.token_urlsafe as a way to generate tokens for password recovery, aligning with the reference answer and the provided text.",
+      "invalid_citations": 0,
+      "tokens": 1761,
+      "latency_ms": 1182.483532000333
+    },
+    {
+      "id": "p11",
+      "kind": "paraphrase",
+      "question": "How can a class get an init method and comparisons automatically from its field declarations?",
+      "answer": "According to PEP 557 (status: Final), by using the @dataclass decorator, a class can have an __init__ method and comparison methods automatically generated based on its field declarations [1][2]. By default, the init parameter is true, which includes fields as parameters in the generated __init__ method [1][2]. Additionally, the compare parameter defaults to true for individual fields, causing them to be included in the generated equality and comparison methods [1].",
+      "cited_peps": [
+        557
+      ],
+      "gold_peps": [
+        557
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies the @dataclass decorator and the generation of __init__ and comparison methods from field declarations, all of which are supported by the retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 1826,
+      "latency_ms": 1506.1730879997413
+    },
+    {
+      "id": "p12",
+      "kind": "paraphrase",
+      "question": "How can a type checker accept any object that has the right methods, without it inheriting from a base class?",
+      "answer": "I couldn't find this in the PEPs.",
+      "cited_peps": [],
+      "gold_peps": [
+        544
+      ],
+      "abstained": true,
+      "correctness": "no",
+      "faithful": null,
+      "reason": "",
+      "invalid_citations": 0,
+      "tokens": 2013,
+      "latency_ms": 1324.021811999046
+    },
+    {
+      "id": "p13",
+      "kind": "paraphrase",
+      "question": "How do I describe for a type checker which keys a dictionary must have?",
+      "answer": "By default, all keys defined in a TypedDict are required [1][2]. This behavior can be overridden by setting the dictionary's total parameter to False, or by using the typing.Required and typing.NotRequired type qualifiers introduced in PEP 655 [1][2]. For example: class Movie(TypedDict): title: str; year: NotRequired[int] [2].",
+      "cited_peps": [
+        589,
+        692
+      ],
+      "gold_peps": [
+        589
+      ],
+      "abstained": false,
+      "correctness": "partial",
+      "faithful": true,
+      "reason": "The system answer explains how to handle required vs optional keys within a TypedDict, but it fails to explicitly state the primary answer to the question: that one should use a TypedDict class to describe the keys a dictionary must have.",
+      "invalid_citations": 0,
+      "tokens": 1617,
+      "latency_ms": 2019.2704889996094
+    },
+    {
+      "id": "p14",
+      "kind": "paraphrase",
+      "question": "How do I make large numbers like one million easier to read in source code?",
+      "answer": "I couldn't find this in the PEPs.",
+      "cited_peps": [],
+      "gold_peps": [
+        515
+      ],
+      "abstained": true,
+      "correctness": "no",
+      "faithful": null,
+      "reason": "",
+      "invalid_citations": 0,
+      "tokens": 1334,
+      "latency_ms": 1486.9882240009247
+    },
+    {
+      "id": "p15",
+      "kind": "paraphrase",
+      "question": "How can I keep per-request state that works with asyncio tasks, where thread locals do not?",
+      "answer": "You can use context variables, which are provided by the contextvars module introduced in PEP 567 (status: Final) [1]. Context variables offer a generic mechanism for tracking dynamic, context-local state, similar to thread-local storage, but they also allow correctly keeping track of values per asynchronous task like an asyncio.Task [2][1].",
+      "cited_peps": [
+        567,
+        568
+      ],
+      "gold_peps": [
+        567
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies the use of context variables from the contextvars module as the solution, which matches the reference answer and is supported by the retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 1813,
+      "latency_ms": 2002.3060779994921
+    },
+    {
+      "id": "p16",
+      "kind": "paraphrase",
+      "question": "How can I tell a type checker that a method is meant to replace one from the parent class, so renames get caught?",
+      "answer": "You can use the @override decorator from the typing module, which is specified in PEP 698 (status: Final) [1]. When type checkers encounter a method decorated with @typing.override, they treat it as a type error unless the method overrides a compatible method or attribute in an ancestor class [1].",
+      "cited_peps": [
+        698
+      ],
+      "gold_peps": [
+        698
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies the @override decorator and is fully supported by the provided passages.",
+      "invalid_citations": 0,
+      "tokens": 1550,
+      "latency_ms": 1069.9873160001516
+    },
+    {
+      "id": "p17",
+      "kind": "paraphrase",
+      "question": "How do I get the current time in a specific city's time zone with only the standard library?",
+      "answer": "According to PEP 615 (status: Final), you can use the zoneinfo module from the standard library along with the datetime module to create a ZoneInfo instance for a specific time zone key [1][2]. For example: from datetime import datetime, from zoneinfo import ZoneInfo; dt = datetime.now(ZoneInfo(\"America/New_York\")) [1].",
+      "cited_peps": [
+        615
+      ],
+      "gold_peps": [
+        615
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies the use of zoneinfo.ZoneInfo and datetime.now() as requested in the reference answer, and these details are supported by the passages.",
+      "invalid_citations": 0,
+      "tokens": 1648,
+      "latency_ms": 3427.4314029999005
+    },
+    {
+      "id": "p18",
+      "kind": "paraphrase",
+      "question": "How can user input inserted into a string be escaped before it becomes text, for example to prevent SQL injection?",
+      "answer": "Template strings introduced in PEP 750 (status: Final) allow developers to intercept and transform interpolated values before they are combined into a final string, enabling automatic sanitization such as escaping HTML [1]. In contrast, PEP 501 (status: Withdrawn) introduced template literal strings (\"t-strings\") to defer rendering until a rendering function is called, allowing tools to safely and intelligently perform appropriate escaping [2]. Additionally, SQL APIs can prevent injection attacks by using parameterized queries that separate the executed query from user-controlled data [3][4].",
+      "cited_peps": [
+        750,
+        501,
+        675
+      ],
+      "gold_peps": [
+        750
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies template strings as the method for escaping interpolated values before combining them, matching the reference answer, and all details are supported by the passages.",
+      "invalid_citations": 0,
+      "tokens": 1904,
+      "latency_ms": 1178.8370860003852
+    },
+    {
+      "id": "p19",
+      "kind": "paraphrase",
+      "question": "How can a module compute an attribute only when someone accesses it?",
+      "answer": "According to PEP 562 (which has a Final status), a module can compute an attribute on access by defining a module-level __getattr__ function that accepts the attribute name and returns the computed value or raises an AttributeError [1]. If an attribute is not found through normal lookup, __getattr__ is searched in the module __dict__ before raising an AttributeError [1].",
+      "cited_peps": [
+        562
+      ],
+      "gold_peps": [
+        562
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies the use of a module-level __getattr__ function as specified in both the reference answer and PEP 562.",
+      "invalid_citations": 0,
+      "tokens": 1262,
+      "latency_ms": 1058.4349969994946
+    },
+    {
+      "id": "p20",
+      "kind": "paraphrase",
+      "question": "Can two separate distributions share one top level package name without an __init__.py file?",
+      "answer": "According to PEP 420 (status: Final), allowing implicit namespace packages means the requirement to provide an __init__.py file can be dropped completely, and affected portions can be installed into a common directory or split across multiple directories as distributions see fit [1].",
+      "cited_peps": [
+        420
+      ],
+      "gold_peps": [
+        420
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies that implicit namespace packages allow the removal of __init__.py and enable distributions to span multiple directories, aligning with the reference answer and retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 2099,
+      "latency_ms": 1114.3005379990427
+    },
+    {
+      "id": "p21",
+      "kind": "paraphrase",
+      "question": "How do I create an isolated environment with its own installed packages using only the standard library?",
+      "answer": "According to PEP 405 (status: Final), you can create lightweight virtual environments with their own independent set of installed Python packages using the venv module in the standard library [1][2]. You can execute this module by running python3 -m venv /path/to/new/virtual/environment or using the pyvenv script [2]. By default, a virtual environment created this way is entirely isolated from system-level site-packages directories [3].",
+      "cited_peps": [
+        405
+      ],
+      "gold_peps": [
+        405
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies the venv module and the command to use, which matches the reference answer and is supported by the retrieved passages.",
+      "invalid_citations": 0,
+      "tokens": 1785,
+      "latency_ms": 1243.2036099999095
+    },
+    {
+      "id": "p22",
+      "kind": "paraphrase",
+      "question": "Why does dividing two integers give a float in Python 3?",
+      "answer": "I couldn't find this in the PEPs.",
+      "cited_peps": [],
+      "gold_peps": [
+        238
+      ],
+      "abstained": true,
+      "correctness": "no",
+      "faithful": null,
+      "reason": "",
+      "invalid_citations": 0,
+      "tokens": 1617,
+      "latency_ms": 882.5061719999212
+    },
+    {
+      "id": "p23",
+      "kind": "paraphrase",
+      "question": "How should I write the documentation string at the top of a function?",
+      "answer": "For Python code, PEP 8 (which is Active) states that you should write docstrings for all public modules, functions, classes, and methods [1]. For one-liner docstrings, keep the closing \"\"\" on the same line [1]. For C code, PEP 7 (which is Active) specifies that the first line of each function docstring should be a signature line giving a brief synopsis of the arguments and return value, followed by a blank line [2]. When writing multi-line C docstrings, use backslash continuations or string literal concatenation [2].",
+      "cited_peps": [
+        8,
+        7
+      ],
+      "gold_peps": [
+        257
+      ],
+      "abstained": false,
+      "correctness": "partial",
+      "faithful": true,
+      "reason": "The system answer includes the one-liner rule and the general requirement to write docstrings, but it omits the triple double quotes requirement and the specific structure for multi-line Python docstrings mentioned in the reference answer.",
+      "invalid_citations": 0,
+      "tokens": 1833,
+      "latency_ms": 1696.0515999999188
+    },
+    {
+      "id": "p24",
+      "kind": "paraphrase",
+      "question": "What is the plan for letting Python threads run in parallel without the big lock?",
+      "answer": "According to PEP 703 (status: Final), CPython proposes adding a build configuration (--disable-gil) to run Python code without the global interpreter lock while implementing the changes necessary to make the interpreter thread-safe [1].",
+      "cited_peps": [
+        703
+      ],
+      "gold_peps": [
+        703,
+        779
+      ],
+      "abstained": false,
+      "correctness": "partial",
+      "faithful": true,
+      "reason": "The system answer identifies the build configuration from PEP 703, but fails to mention the phased rollout plan (experimental, supported, default) mentioned in the reference answer.",
+      "invalid_citations": 0,
+      "tokens": 1238,
+      "latency_ms": 1013.4711729997434
+    },
+    {
+      "id": "p25",
+      "kind": "paraphrase",
+      "question": "Why can decorators now be almost any expression, like a dictionary lookup?",
+      "answer": "According to PEP 614 (status: Final), Python removed limitations requiring decorators to be only a dotted name optionally followed by a single call, allowing any valid expression instead [1][2]. Special-casing the grammar for only some useful cases would complicate the situation and inevitably need repetition in the future [1]. Removing all arbitrary restrictions also discourages the temptation to use anti-patterns like eval and identity-function hacks [1].",
+      "cited_peps": [
+        614
+      ],
+      "gold_peps": [
+        614
+      ],
+      "abstained": false,
+      "correctness": "yes",
+      "faithful": true,
+      "reason": "The system answer correctly identifies that grammar restrictions were relaxed to allow any valid expression, aligning with the reference answer and the provided passages.",
+      "invalid_citations": 0,
+      "tokens": 1833,
+      "latency_ms": 1072.72392699997
+    },
+    {
+      "id": "p26",
+      "kind": "paraphrase",
+      "question": "How often does Python release a new version, and how long is each version supported?",
+      "answer": "According to PEP 602 (status: Active), feature versions are released predictably every twelve months, in October every year [1]. Each version of Python is supported for five years [2][3]. During the first twenty-four months (or eighteen months for Python versions 3.9 to 3.12), it receives bugfix updates and full releases [2][3]. For the remaining thirty-six months (or thirty-five and a half years for Python 3.9 to 3.12), it receives security updates [2][3].}",
+      "cited_peps": [
+        602
+      ],
+      "gold_peps": [
+        602
+      ],
+      "abstained": false,
+      "correctness": "partial",
+      "faithful": false,
+      "reason": "The system answer contains a significant hallucination, stating that Python 3.9 to 3.12 receives security updates for 'thirty-five and a half years' instead of months.",
+      "invalid_citations": 0,
+      "tokens": 1279,
+      "latency_ms": 1329.1727629994057
+    },
+    {
+      "id": "u01",
+      "kind": "unanswerable",
+      "question": "How do I center a div with CSS flexbox?",
+      "answer": "I couldn't find this in the PEPs.",
+      "cited_peps": [],
+      "gold_peps": [],
+      "abstained": true,
+      "correctness": null,
+      "faithful": null,
+      "reason": "",
+      "invalid_citations": 0,
+      "tokens": 1438,
+      "latency_ms": 847.4535120003566
+    },
+    {
+      "id": "u02",
+      "kind": "unanswerable",
+      "question": "What is the default port of PostgreSQL?",
+      "answer": "I couldn't find this in the PEPs.",
+      "cited_peps": [],
+      "gold_peps": [],
+      "abstained": true,
+      "correctness": null,
+      "faithful": null,
+      "reason": "",
+      "invalid_citations": 0,
+      "tokens": 1937,
+      "latency_ms": 851.9099290006125
+    },
+    {
+      "id": "u03",
+      "kind": "unanswerable",
+      "question": "How do I read a CSV file into a pandas DataFrame?",
+      "answer": "I couldn't find this in the PEPs.",
+      "cited_peps": [],
+      "gold_peps": [],
+      "abstained": true,
+      "correctness": null,
+      "faithful": null,
+      "reason": "",
+      "invalid_citations": 0,
+      "tokens": 1860,
+      "latency_ms": 929.3465319997267
+    },
+    {
+      "id": "u04",
+      "kind": "unanswerable",
+      "question": "How do I set up the Django admin site?",
+      "answer": "I couldn't find this in the PEPs.",
+      "cited_peps": [],
+      "gold_peps": [],
+      "abstained": true,
+      "correctness": null,
+      "faithful": null,
+      "reason": "",
+      "invalid_citations": 0,
+      "tokens": 1219,
+      "latency_ms": 573.9680329998009
+    },
+    {
+      "id": "u05",
+      "kind": "unanswerable",
+      "question": "What is the capital of Australia?",
+      "answer": "I couldn't find this in the PEPs.",
+      "cited_peps": [],
+      "gold_peps": [],
+      "abstained": true,
+      "correctness": null,
+      "faithful": null,
+      "reason": "",
+      "invalid_citations": 0,
+      "tokens": 1688,
+      "latency_ms": 602.9947030001495
+    },
+    {
+      "id": "u06",
+      "kind": "unanswerable",
+      "question": "How do I train a neural network with PyTorch?",
+      "answer": "I couldn't find this in the PEPs.",
+      "cited_peps": [],
+      "gold_peps": [],
+      "abstained": true,
+      "correctness": null,
+      "faithful": null,
+      "reason": "",
+      "invalid_citations": 0,
+      "tokens": 2214,
+      "latency_ms": 1327.5666320005257
+    },
+    {
+      "id": "u07",
+      "kind": "unanswerable",
+      "question": "How do I change the scope of a pytest fixture?",
+      "answer": "I couldn't find this in the PEPs.",
+      "cited_peps": [],
+      "gold_peps": [],
+      "abstained": true,
+      "correctness": null,
+      "faithful": null,
+      "reason": "",
+      "invalid_citations": 0,
+      "tokens": 1352,
+      "latency_ms": 767.2972700011087
+    },
+    {
+      "id": "u08",
+      "kind": "unanswerable",
+      "question": "How do I make a GitHub Actions workflow run on a schedule?",
+      "answer": "I couldn't find this in the PEPs.",
+      "cited_peps": [],
+      "gold_peps": [],
+      "abstained": true,
+      "correctness": null,
+      "faithful": null,
+      "reason": "",
+      "invalid_citations": 0,
+      "tokens": 2048,
+      "latency_ms": 1233.489460999408
+    },
+    {
+      "id": "u09",
+      "kind": "unanswerable",
+      "question": "What does the useEffect hook do in React?",
+      "answer": "I couldn't find this in the PEPs.",
+      "cited_peps": [],
+      "gold_peps": [],
+      "abstained": true,
+      "correctness": null,
+      "faithful": null,
+      "reason": "",
+      "invalid_citations": 0,
+      "tokens": 1636,
+      "latency_ms": 614.7571540004719
+    },
+    {
+      "id": "u10",
+      "kind": "unanswerable",
+      "question": "How much does the official Python certification exam cost?",
+      "answer": "I couldn't find this in the PEPs.",
+      "cited_peps": [],
+      "gold_peps": [],
+      "abstained": true,
+      "correctness": null,
+      "faithful": null,
+      "reason": "",
+      "invalid_citations": 0,
+      "tokens": 1422,
+      "latency_ms": 634.1267879997758
+    }
+  ]
+}

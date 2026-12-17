@@ -36,9 +36,9 @@ A hit means a PEP that answers the question is among the top results. These numb
 | Mode | Hit@1 | Hit@5 | MRR@10 | Hit@5 (keyword) | Hit@5 (paraphrase) | p50 latency |
 | --- | --- | --- | --- | --- | --- | --- |
 | `bm25` | 60.7% | 83.6% | 0.709 | 94.3% | 69.2% | 0.2 ms |
-| `dense` | 63.9% | 93.4% | 0.760 | 100.0% | 84.6% | 30.4 ms |
-| `hybrid` | 62.3% | 91.8% | 0.743 | 97.1% | 84.6% | 32.1 ms |
-| `hybrid+rerank` | 65.6% | 95.1% | 0.791 | 100.0% | 88.5% | 2556.2 ms |
+| `dense` | 63.9% | 93.4% | 0.760 | 100.0% | 84.6% | 23.0 ms |
+| `hybrid` | 62.3% | 91.8% | 0.743 | 97.1% | 84.6% | 24.3 ms |
+| `hybrid+rerank` | 65.6% | 95.1% | 0.791 | 100.0% | 88.5% | 2099.9 ms |
 
 Latency is measured on a 2-core GitHub Actions runner (CPU only) and covers retrieval only, not the LLM call.
 
@@ -46,23 +46,39 @@ What this shows:
 
 - **Embeddings matter most for paraphrased questions.** BM25 finds 94% of keyword questions but only 69% of paraphrased ones, because they don't contain the PEP's words. Dense search raises paraphrases to 85%.
 - **Plain hybrid search did not beat dense search here.** Equal-weight fusion lets BM25's misses on paraphrased questions push good dense results down (91.8% vs 93.4% Hit@5). I report it as measured rather than tuning it away; a weighted fusion is the obvious next experiment.
-- **The reranker is the best on every metric** (95.1% Hit@5, MRR 0.791, 100% of keyword questions) and fixes the fusion problem. It is also the slowest: about 2.5 s per query on a 2-core CPU, because the cross-encoder reads 30 question and passage pairs. Reranking fewer candidates or using a GPU would cut that.
+- **The reranker is the best on every metric** (95.1% Hit@5, MRR 0.791, 100% of keyword questions) and fixes the fusion problem. It is also the slowest: about 2 s per query on a 2-core CPU, because the cross-encoder reads 30 question and passage pairs. Reranking fewer candidates or using a GPU would cut that.
 - **Hit@1 is much lower than Hit@5** (about 65%). Sometimes the first result is a closely related PEP, such as a draft or rejected alternative proposal (like PEP 653 and PEP 642 in the search example above). It still gives the answer model useful context, but it shows why the answer step needs to check PEP status.
 
 ### Answers
 
-`askpeps eval-answers` answers every question, then a second, stronger model grades each answer against a reference answer (correct?) and against the retrieved passages (faithful, meaning nothing made up?). It also checks that unanswerable questions get declined, counts citations that point at passages that were never retrieved, and counts tokens per question with [llmbudget](https://github.com/reubennf/llmbudget).
+`askpeps eval-answers` answers every question, then a judge model grades each answer against a reference answer (correct?) and against the retrieved passages (faithful, meaning nothing made up?). It also checks that unanswerable questions get declined, counts citations that point at passages that were never retrieved, and counts tokens with [llmbudget](https://github.com/reubennf/llmbudget).
 
-By default `gemini-3.5-flash-lite` answers and `gemini-3.8-flash` grades, both on the free tier:
+Default pipeline (`hybrid+rerank`, top 6 passages), answers from `gemini-3.5-flash-lite`, graded by `gemma-4-31b-it`, all on the Gemini API free tier:
+
+| Model | Correct | Correct or partial | Faithful | Cites a gold PEP | Declines unanswerable | Wrongly declines | Invalid citations | Tokens / query | p50 latency |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `gemini-3.5-flash-lite` | 70.5% | 91.8% | 96.6% | 93.1% | 100.0% | 4.9% | 0 | 1,572 | 1.2 s |
+
+Latency is the answer call on the free tier (p95 6.7 s); it does not include retrieval.
+
+What this shows:
+
+- **No made-up sources.** 0 invalid citations across 71 questions, and 93% of answers cite a PEP that actually answers the question.
+- **It declines when it should.** All 10 off-topic questions got "I couldn't find this in the PEPs", and it wrongly declined only 3 of 61 answerable ones. For two of those three, the right PEP was not among the 6 passages the model saw, so declining was the honest outcome. One of them shows a gap in my retrieval metric: Hit@5 counts distinct PEPs, but the model gets 6 chunks, and here all 6 came from one wrong PEP (PEP 611). Limiting chunks per PEP is a cheap fix to try next.
+- **"Partial" is mostly incompleteness, not error.** Most partial grades are answers that are correct but leave out part of the reference (for example, explaining `except*` without its exact semantics). A larger answer model would likely raise "Correct" more than any retrieval change.
+- **Faithfulness failures are real and worth reading.** 2 of 58 graded answers stated something the passages don't support: one garbled an example (`Literal[2]` "must equal 3") and one invented a support period. Both are in [`answers-gemini-3.5-flash-lite.json`](evals/results/answers-gemini-3.5-flash-lite.json) with the judge's reasons.
+- **Rejected PEPs are a trap.** One wrong answer described PEP 722 (rejected) instead of PEP 723 (accepted) for inline script metadata, even though the prompt asks the model to flag status. This is the clearest next thing to fix, for example by ranking accepted PEPs above rejected alternatives.
+
+To reproduce:
 
 ```bash
 export GEMINI_API_KEY=...          # free from https://aistudio.google.com/apikey
-uv run askpeps eval-answers --model gemini-3.5-flash-lite --model gemini-3.8-flash
+uv run askpeps eval-answers
 ```
 
-The table goes to `evals/results/answers.md` and each graded answer, with the judge's reason, to `evals/results/answers-<model>.json`. It can also run in GitHub Actions: add `GEMINI_API_KEY` as a repository secret and start the [Answer eval workflow](.github/workflows/answer-eval.yml), which reuses the cached index.
+The free tier limits requests per day and per model (`gemini-3.8-flash`, for example, allows only 20 a day), so the run saves each graded answer as it goes and resumes where it stopped if you rerun it. To grade with a different judge, pass `--judge-model`, or `--judge-provider ollama` to grade fully locally.
 
-The answer quality table will go here after the first full run.
+You can also skip building the index: [`evals/results/search-results.jsonl`](evals/results/search-results.jsonl) holds the top 6 chunk ids per question from the CI retrieval run, and `--search-results evals/results/search-results.jsonl` replays them, so the answer eval needs only the chunk file and an API key. That is how the table above was produced. The [Answer eval workflow](.github/workflows/answer-eval.yml) runs the whole thing in GitHub Actions if you add `GEMINI_API_KEY` as a repository secret.
 
 ## How it works
 
@@ -135,9 +151,9 @@ Why things are the way they are, and what I would say about them in a review.
 - **Chunks carry their context.** Every chunk is indexed as `PEP 572: Assignment Expressions > Rationale` plus its text. A paragraph from deep in a PEP often never names the feature it is about, so without the header it can't be found.
 - **Citations are checked, not trusted.** The model must answer in JSON with `[n]` markers, and every marker is checked against the passages that were actually sent. Invalid ones are removed and counted (an eval metric), and an answer with no valid citation counts as "not found". Free models don't offer built-in citation APIs, so this check is what keeps the source list honest.
 - **Declining is a feature.** The prompt tells the model to answer only from the passages, and the eval includes 10 questions with no answer in the PEPs, so "makes things up when retrieval fails" shows up as a number, not an anecdote.
-- **Retrieval evals need no API key.** Retrieval is scored by whether a correct PEP comes back, so it runs free in CI on every change. Answer quality needs an LLM judge and an API key, so that run is manual.
+- **Retrieval evals need no API key.** Retrieval is scored by whether a correct PEP comes back, so it runs free in CI on every change. Answer quality needs an LLM judge and an API key, so that run is manual. The two are decoupled: retrieval results are saved per question and the answer eval can replay them, so changing the prompt or the model doesn't need the search models at all.
 - **BM25 written by hand.** It is about 50 lines of numpy, easy to test, and has no extra dependency. The tokenizer drops punctuation, which is why BM25 misses `:=` questions: a documented weakness that hybrid search covers.
-- **Free by design, with a provider interface.** Embeddings and the reranker run locally (ONNX on CPU). Answers come from the Gemini free tier or a local Ollama model, behind one small `LLM` interface with JSON schema output, so adding another provider is one class. `gemini-3.5-flash-lite` is the default because on the free tier it answers in about a second, while `gemini-3.8-flash` is stronger but often takes over a minute, so it is used as the judge, where speed matters less. The Gemini client retries with backoff on free-tier rate limits.
+- **Free by design, with a provider interface.** Embeddings and the reranker run locally (ONNX on CPU). Answers come from the Gemini free tier or a local Ollama model, behind one small `LLM` interface with JSON schema output, so adding another provider is one class. `gemini-3.5-flash-lite` is the default because on the free tier it answers in about a second; `gemini-3.8-flash` is stronger but often takes over a minute and allows only 20 free requests a day. The judge is `gemma-4-31b-it`, an open model served free on the same API: a different model family from the answerer (less self-preference) with a higher daily limit. The Gemini client retries with backoff on rate limits and overload errors.
 - **Token tracking.** Every model call is recorded with [llmbudget](https://github.com/reubennf/llmbudget) (my own small library). On free models the cost is $0, so it reports tokens per model and per step (answer vs judge); with paid prices in `prices.json` the same code reports dollars and can enforce a spending limit.
 - **Swappable parts.** Embedder, reranker and LLM sit behind small interfaces, so the tests run offline in a second with fakes, and changing the embedding model is a setting.
 
@@ -146,15 +162,15 @@ Why things are the way they are, and what I would say about them in a review.
 - The eval set is small (71 questions) and written by one person, so differences of a few points between modes are within noise.
 - PEPs describe proposals, not always current Python. The prompt asks the model to flag Rejected, Withdrawn and Draft PEPs, but a question about current behavior can still get an answer about an old proposal.
 - The embedded Qdrant store allows one process at a time. For more than one server process, run Qdrant as a server and set `ASKPEPS_QDRANT_URL`.
-- The judge is also a Gemini model, so it may favor answers in its own style. Grading with a different model family (for example a local one through Ollama) is a useful cross-check.
-- Free tier limits are set by Google and change; a full answer eval makes about 130 calls. If you hit a daily limit, rerun the next day or use `--limit`.
+- One LLM judge grades everything, and judges make mistakes. I read the failures it flagged and they hold up, but the passing grades were not all checked by hand.
+- Free tier limits are set by Google and change; a full answer eval makes about 130 calls. If you hit a daily limit, rerun the next day and it resumes where it stopped.
 - No conversation memory: each question is answered on its own.
 
 ## Development
 
 ```bash
 uv sync
-uv run pytest          # 59 tests, offline (fake models), with coverage
+uv run pytest          # 61 tests, offline (fake models), with coverage
 uv run ruff check . && uv run ruff format --check .
 uv run mypy            # strict
 ```

@@ -53,8 +53,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dataset", type=Path, default=Path("evals/questions.jsonl"))
     p.add_argument("--model", action="append", help="model(s) to compare; default from settings")
     p.add_argument("--judge-provider", default="gemini", choices=["gemini", "ollama"])
-    p.add_argument("--judge-model", default="gemini-3.8-flash", help="ideally stronger than the graded model")
-    p.add_argument("--judge-thinking", default="low", help="thinking level for the judge (gemini only)")
+    p.add_argument("--judge-model", default="gemma-4-31b-it", help="ideally stronger than the graded model")
+    p.add_argument("--workers", type=int, default=4, help="questions run in parallel")
+    p.add_argument("--judge-thinking", help="thinking level for a Gemini thinking model, e.g. low")
     p.add_argument("--limit", type=int, help="only the first N questions")
     p.add_argument("--mode", choices=[m.value for m in Mode], help="retrieval mode (default: best loaded)")
     p.add_argument(
@@ -229,12 +230,15 @@ def _grade(
         judge = llm_judge(
             make_llm(args.judge_provider, args.judge_model, args.judge_thinking), answerer.budget
         )
-        report = evaluate_answers(answerer, items, judge, mode=args.mode)
-        reports.append(report)
+        name = answerer.model.replace(":", "-")
         args.out.mkdir(parents=True, exist_ok=True)
-        (args.out / f"answers-{answerer.model.replace(':', '-')}.json").write_text(
-            report.to_json() + "\n", encoding="utf-8"
+        checkpoint = args.out / f"answers-{name}.partial.jsonl"
+        report = evaluate_answers(
+            answerer, items, judge, mode=args.mode, checkpoint=checkpoint, workers=args.workers
         )
+        reports.append(report)
+        (args.out / f"answers-{name}.json").write_text(report.to_json() + "\n", encoding="utf-8")
+        checkpoint.unlink(missing_ok=True)
         if answerer.budget is not None:
             print(answerer.budget.report(), file=sys.stderr)  # tokens per model, answer and judge
     return reports
