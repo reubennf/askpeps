@@ -30,14 +30,14 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: /home/runner/.cache/fastembed
-          key: fastembed-${{ hashFiles('src/askpeps/config.py') }}
+          key: fastembed-bge-small-en-v1.5-ms-marco-MiniLM-L-6-v2
       # Embedding every chunk takes a while on a CI runner, so the index is cached and
       # only rebuilt when the corpus, the chunking or the embedding model changes.
       - id: index-cache
         uses: actions/cache@v6
         with:
           path: data/
-          key: index-${{ hashFiles('src/askpeps/corpus.py', 'src/askpeps/chunking.py', 'src/askpeps/index.py', 'src/askpeps/config.py', 'src/askpeps/models.py') }}
+          key: index-bge-small-en-v1.5-${{ hashFiles('src/askpeps/corpus.py', 'src/askpeps/chunking.py', 'src/askpeps/index.py', 'src/askpeps/models.py') }}
       - if: steps.index-cache.outputs.cache-hit != 'true'
         run: uv run askpeps download && uv run askpeps index
       - run: uv run askpeps eval-retrieval --out evals/results

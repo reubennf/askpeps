@@ -1,0 +1,64 @@
+name: Answer eval
+
+# Answers every eval question with a free Gemini model and grades the answers with another.
+# Needs a GEMINI_API_KEY repository secret (free key from https://aistudio.google.com/apikey).
+# Run it by hand from the Actions tab.
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: "Models to grade, space separated"
+        default: "gemini-3.5-flash-lite"
+      judge:
+        description: "Judge model"
+        default: "gemini-3.8-flash"
+      limit:
+        description: "Only the first N questions (empty for all)"
+        default: ""
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      FASTEMBED_CACHE_PATH: /home/runner/.cache/fastembed
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - if: env.GEMINI_API_KEY == ''
+        run: |
+          echo "::error::Add a GEMINI_API_KEY repository secret first (Settings > Secrets and variables > Actions)."
+          exit 1
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.13"
+      - run: uv sync --locked --no-dev
+      - uses: actions/cache@v6
+        with:
+          path: /home/runner/.cache/fastembed
+          key: fastembed-bge-small-en-v1.5-ms-marco-MiniLM-L-6-v2
+      # Same key as the retrieval eval, so a cached index is reused.
+      - id: index-cache
+        uses: actions/cache@v6
+        with:
+          path: data/
+          key: index-bge-small-en-v1.5-${{ hashFiles('src/askpeps/corpus.py', 'src/askpeps/chunking.py', 'src/askpeps/index.py', 'src/askpeps/models.py') }}
+      - if: steps.index-cache.outputs.cache-hit != 'true'
+        run: uv run askpeps download && uv run askpeps index
+      - name: Run answer eval
+        env:
+          MODELS: ${{ inputs.models }}
+          JUDGE: ${{ inputs.judge }}
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          args=()
+          for m in $MODELS; do args+=(--model "$m"); done
+          if [ -n "$LIMIT" ]; then args+=(--limit "$LIMIT"); fi
+          uv run askpeps eval-answers "${args[@]}" --judge-model "$JUDGE" --out evals/results
+      - run: |
+          echo "## Answer results" >> "$GITHUB_STEP_SUMMARY"
+          cat evals/results/answers.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: answer-results
+          path: evals/results/
