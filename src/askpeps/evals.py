@@ -13,9 +13,10 @@ from typing import Literal
 from llmbudget import Budget
 from pydantic import BaseModel
 
+from askpeps.chunking import Chunk
 from askpeps.generation import Answer, Answerer, format_passages, record_usage
 from askpeps.llm import LLM
-from askpeps.retrieval import Mode, Retriever
+from askpeps.retrieval import CachedSearcher, Hit, Mode, Retriever
 
 Kind = Literal["keyword", "paraphrase", "unanswerable"]
 
@@ -129,6 +130,29 @@ def retrieval_table(reports: Sequence[RetrievalReport]) -> str:
         for r in reports
     ]
     return _markdown_table(header, rows)
+
+
+def save_search_results(
+    retriever: Retriever, items: Sequence[EvalItem], path: Path, k: int = 6, mode: Mode | str | None = None
+) -> None:
+    """Save the top-k chunk ids per question (small, so CI can print them to its log)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as f:
+        for item in items:
+            hits = retriever.search(item.question, k=k, mode=mode)
+            row = {"question": item.question, "hits": [[h.chunk.id, round(h.score, 6)] for h in hits]}
+            f.write(json.dumps(row) + "\n")
+
+
+def load_search_results(path: Path, chunks: Sequence[Chunk]) -> CachedSearcher:
+    by_id = {c.id: c for c in chunks}
+    results: dict[str, list[Hit]] = {}
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                row = json.loads(line)
+                results[row["question"]] = [Hit(by_id[cid], score) for cid, score in row["hits"]]
+    return CachedSearcher(results)
 
 
 # --- answers ---------------------------------------------------------------------------

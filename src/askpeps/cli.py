@@ -14,8 +14,9 @@ from askpeps.config import Settings
 from askpeps.retrieval import Mode
 
 if TYPE_CHECKING:
+    from askpeps.evals import AnswerReport, EvalItem
     from askpeps.generation import Answerer
-    from askpeps.retrieval import Retriever
+    from askpeps.retrieval import Searcher
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -43,6 +44,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--modes", nargs="+", default=[m.value for m in Mode], choices=[m.value for m in Mode])
     p.add_argument("--out", type=Path, default=Path("evals/results"))
 
+    p = sub.add_parser("retrieve", help="save top-k search results per eval question (no API key)")
+    p.add_argument("--dataset", type=Path, default=Path("evals/questions.jsonl"))
+    p.add_argument("--out", type=Path, default=Path("evals/results/search-results.jsonl"))
+    p.add_argument("--mode", choices=[m.value for m in Mode])
+
     p = sub.add_parser("eval-answers", help="score answers with an LLM judge (free tier Gemini by default)")
     p.add_argument("--dataset", type=Path, default=Path("evals/questions.jsonl"))
     p.add_argument("--model", action="append", help="model(s) to compare; default from settings")
@@ -51,6 +57,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--judge-thinking", default="low", help="thinking level for the judge (gemini only)")
     p.add_argument("--limit", type=int, help="only the first N questions")
     p.add_argument("--mode", choices=[m.value for m in Mode], help="retrieval mode (default: best loaded)")
+    p.add_argument(
+        "--search-results", type=Path, help="use saved `askpeps retrieve` output instead of searching"
+    )
     p.add_argument("--out", type=Path, default=Path("evals/results"))
 
     args = parser.parse_args(argv)
@@ -62,6 +71,7 @@ def main(argv: list[str] | None = None) -> int:
         "ask": _ask,
         "serve": _serve,
         "eval-retrieval": _eval_retrieval,
+        "retrieve": _retrieve,
         "eval-answers": _eval_answers,
     }[args.command]
     return handler(args, settings)
@@ -104,7 +114,7 @@ def _search(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
-def _answerer(settings: Settings, retriever: Retriever, model: str | None = None) -> Answerer:
+def _answerer(settings: Settings, retriever: Searcher, model: str | None = None) -> Answerer:
     from llmbudget import Budget, PriceTable
 
     from askpeps.generation import Answerer
@@ -175,30 +185,59 @@ def _eval_retrieval(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
-def _eval_answers(args: argparse.Namespace, settings: Settings) -> int:
-    from askpeps.evals import answer_table, evaluate_answers, llm_judge, load_dataset
+def _retrieve(args: argparse.Namespace, settings: Settings) -> int:
+    from askpeps.evals import load_dataset, save_search_results
     from askpeps.index import retriever_from_settings
-    from askpeps.llm import make_llm
+
+    items = load_dataset(args.dataset)
+    with retriever_from_settings(settings, dense=args.mode != Mode.BM25.value) as retriever:
+        save_search_results(retriever, items, args.out, k=settings.top_k, mode=args.mode)
+    print(f"Saved top {settings.top_k} results for {len(items)} questions to {args.out}")
+    return 0
+
+
+def _eval_answers(args: argparse.Namespace, settings: Settings) -> int:
+    from askpeps.evals import answer_table, load_dataset
+    from askpeps.index import retriever_from_settings
 
     items = load_dataset(args.dataset)[: args.limit]
-    reports = []
-    with retriever_from_settings(settings, dense=args.mode != Mode.BM25.value) as retriever:
-        for model in args.model or [settings.model]:
-            answerer = _answerer(settings, retriever, model)
-            judge_llm = make_llm(args.judge_provider, args.judge_model, args.judge_thinking)
-            judge = llm_judge(judge_llm, answerer.budget)
-            report = evaluate_answers(answerer, items, judge, mode=args.mode)
-            reports.append(report)
-            args.out.mkdir(parents=True, exist_ok=True)
-            (args.out / f"answers-{answerer.model.replace(':', '-')}.json").write_text(
-                report.to_json() + "\n", encoding="utf-8"
-            )
-            if answerer.budget is not None:
-                print(answerer.budget.report(), file=sys.stderr)  # tokens per model, answer and judge
+    if args.search_results:
+        from askpeps.chunking import load_chunks
+        from askpeps.evals import load_search_results
+        from askpeps.index import CHUNKS_FILE
+
+        searcher = load_search_results(args.search_results, load_chunks(settings.index_dir / CHUNKS_FILE))
+        reports = _grade(args, settings, items, searcher)
+    else:
+        with retriever_from_settings(settings, dense=args.mode != Mode.BM25.value) as retriever:
+            reports = _grade(args, settings, items, retriever)
     table = answer_table(reports)
     (args.out / "answers.md").write_text(table + "\n", encoding="utf-8")
     print(table)
     return 0
+
+
+def _grade(
+    args: argparse.Namespace, settings: Settings, items: list[EvalItem], searcher: Searcher
+) -> list[AnswerReport]:
+    from askpeps.evals import evaluate_answers, llm_judge
+    from askpeps.llm import make_llm
+
+    reports = []
+    for model in args.model or [settings.model]:
+        answerer = _answerer(settings, searcher, model)
+        judge = llm_judge(
+            make_llm(args.judge_provider, args.judge_model, args.judge_thinking), answerer.budget
+        )
+        report = evaluate_answers(answerer, items, judge, mode=args.mode)
+        reports.append(report)
+        args.out.mkdir(parents=True, exist_ok=True)
+        (args.out / f"answers-{answerer.model.replace(':', '-')}.json").write_text(
+            report.to_json() + "\n", encoding="utf-8"
+        )
+        if answerer.budget is not None:
+            print(answerer.budget.report(), file=sys.stderr)  # tokens per model, answer and judge
+    return reports
 
 
 if __name__ == "__main__":

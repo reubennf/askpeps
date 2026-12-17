@@ -72,6 +72,22 @@ def test_full_flow(env: Path, capsys: pytest.CaptureFixture[str], monkeypatch: p
     assert "`gemini-3.5-flash-lite`" in (out / "answers.md").read_text()
     assert json.loads((out / "answers-gemini-3.5-flash-lite.json").read_text())["correct"] == 1.0
 
+    hits_file = env / "hits.jsonl"
+    assert cli.main(["retrieve", "--dataset", str(dataset), "--out", str(hits_file)]) == 0
+    assert json.loads(hits_file.read_text())["hits"][0][0].startswith("pep9001-")
+    cached_out = env / "cached"
+    args = [
+        "eval-answers",
+        "--dataset",
+        str(dataset),
+        "--search-results",
+        str(hits_file),
+        "--out",
+        str(cached_out),
+    ]
+    assert cli.main(args) == 0
+    assert json.loads((cached_out / "answers-gemini-3.5-flash-lite.json").read_text())["correct"] == 1.0
+
     started: dict[str, Any] = {}
     monkeypatch.setattr("uvicorn.run", lambda app, host, port: started.update(host=host, port=port))
     assert cli.main(["serve", "--port", "9000"]) == 0

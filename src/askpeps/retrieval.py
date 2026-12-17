@@ -6,6 +6,7 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Protocol
 
 from askpeps.bm25 import BM25Index
 from askpeps.chunking import Chunk
@@ -34,6 +35,22 @@ def reciprocal_rank_fusion(rankings: Sequence[Sequence[int]], k: int = 60) -> li
         for rank, doc_id in enumerate(ranking, start=1):
             fused[doc_id] = fused.get(doc_id, 0.0) + 1.0 / (k + rank)
     return sorted(fused.items(), key=lambda item: item[1], reverse=True)
+
+
+class Searcher(Protocol):
+    def search(self, query: str, k: int = 6, mode: Mode | str | None = None) -> list[Hit]: ...
+
+
+class CachedSearcher:
+    """Replays saved search results, so an answer eval can run without the embedding models."""
+
+    def __init__(self, results: dict[str, list[Hit]]) -> None:
+        self.results = results
+
+    def search(self, query: str, k: int = 6, mode: Mode | str | None = None) -> list[Hit]:
+        if query not in self.results:
+            raise KeyError(f"no saved search results for {query!r}; rerun `askpeps retrieve`")
+        return self.results[query][:k]
 
 
 class Retriever:

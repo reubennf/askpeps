@@ -83,3 +83,13 @@ def test_hashing_embedder_shapes() -> None:
     assert emb.embed_documents([]).shape == (0, 8)
     assert emb.embed_documents(["a b"]).shape == (1, 8)
     assert np.allclose(emb.embed_query(""), 0)
+
+
+def test_cached_searcher(retriever: Retriever) -> None:
+    from askpeps.retrieval import CachedSearcher
+
+    hits = retriever.search("walrus", k=3)
+    cached = CachedSearcher({"walrus": hits})
+    assert cached.search("walrus", k=2) == hits[:2]
+    with pytest.raises(KeyError, match="askpeps retrieve"):
+        cached.search("other")

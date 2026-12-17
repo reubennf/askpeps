@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - "src/askpeps/bm25.py"
+      - "src/askpeps/cli.py"
       - "src/askpeps/chunking.py"
       - "src/askpeps/corpus.py"
       - "src/askpeps/index.py"
@@ -41,6 +42,12 @@ jobs:
       - if: steps.index-cache.outputs.cache-hit != 'true'
         run: uv run askpeps download && uv run askpeps index
       - run: uv run askpeps eval-retrieval --out evals/results
+      # The default pipeline's top 6 chunk ids per question. The answer eval can replay these
+      # with --search-results, so it runs anywhere without the embedding models.
+      - run: |
+          uv run askpeps retrieve --out evals/results/search-results.jsonl
+          echo "--- search-results.jsonl ---"
+          cat evals/results/search-results.jsonl
       - run: |
           echo "## Retrieval results" >> "$GITHUB_STEP_SUMMARY"
           cat evals/results/retrieval.md >> "$GITHUB_STEP_SUMMARY"

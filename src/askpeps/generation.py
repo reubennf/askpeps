@@ -16,7 +16,7 @@ from llmbudget import Budget, Price, Usage
 from pydantic import BaseModel, Field
 
 from askpeps.llm import LLM
-from askpeps.retrieval import Hit, Mode, Retriever
+from askpeps.retrieval import Hit, Mode, Searcher
 
 NOT_FOUND = "I couldn't find this in the PEPs."
 
@@ -85,7 +85,7 @@ def build_prompt(question: str, hits: list[Hit]) -> str:
 
 
 class Answerer:
-    def __init__(self, llm: LLM, retriever: Retriever, top_k: int = 6, budget: Budget | None = None) -> None:
+    def __init__(self, llm: LLM, retriever: Searcher, top_k: int = 6, budget: Budget | None = None) -> None:
         self.llm = llm
         self.retriever = retriever
         self.top_k = top_k
