@@ -37,6 +37,8 @@ def env(tmp_path: Path, peps_dir: Path, monkeypatch: pytest.MonkeyPatch) -> Path
         for path in peps_dir.glob("pep-*.rst"):
             tar.add(path, arcname=f"peps-main/peps/{path.name}")
         tar.add(Path(__file__), arcname="peps-main/not-a-pep.py")
+        decoy = next(peps_dir.glob("pep-*.rst"))
+        tar.add(decoy, arcname="peps-main/pep_sphinx_extensions/tests/peps/pep-9999.rst")
     monkeypatch.setattr("urllib.request.urlopen", lambda url, timeout: io.BytesIO(buffer.getvalue()))
     return tmp_path
 

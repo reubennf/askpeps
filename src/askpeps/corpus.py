@@ -52,8 +52,10 @@ def download_peps(dest: Path, ref: str = DEFAULT_PEPS_REF) -> Path:
         data = response.read()
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
         for member in tar.getmembers():
-            name = Path(member.name).name
-            if member.isfile() and _FILENAME.match(name):
+            # Real PEPs live in <root>/peps/. Skip copies elsewhere, such as test fixtures.
+            parts = Path(member.name).parts
+            name = parts[-1]
+            if member.isfile() and len(parts) == 3 and parts[1] == "peps" and _FILENAME.match(name):
                 extracted = tar.extractfile(member)
                 if extracted is not None:
                     (dest / name).write_bytes(extracted.read())
